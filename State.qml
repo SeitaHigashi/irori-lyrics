@@ -51,8 +51,8 @@ QtObject {
   property bool burst: false
   readonly property bool wantHold: synced && !noPosition && !api.lowBattery && playing
     && (autoShow === "While playing" || (autoShow === "On track change" && burst))
-  onWantHoldChanged: if (wantHold) { release.stop(); api.hold("Strip", true); } else release.restart()
-  property Timer release: Timer { interval: 3000; onTriggered: s.api.hold("Strip", false) }
+  onWantHoldChanged: if (wantHold) { release.stop(); api.hold?.("Strip", true); } else release.restart()
+  property Timer release: Timer { interval: 3000; onTriggered: s.api.hold?.("Strip", false) }
   property Timer burstEnd: Timer { interval: 4000; onTriggered: s.burst = false }
 
   // ---- Loading ----
