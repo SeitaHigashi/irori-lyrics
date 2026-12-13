@@ -6,12 +6,14 @@ follows the playback position. It reads the track and position over MPRIS, so it
 
 - **Strip:** when a track with synced lyrics starts, a two-line strip opens under the center island: the
   current line in the accent colour and the next one dimmed. It stays while the track plays and closes a
-  few seconds after a pause. Click it to open the panel.
+  few seconds after a pause. Click it to open the panel. The *Strip* setting picks its form: *2 lines*,
+  *1 line*, *Track + line* (the island's own row becomes ♪ title, artist | current line) or *Lyric only*
+  (the island's row becomes just the current line, centred). Lyrics are never cut with …: long lines wrap.
 - **Panel:** every line, the current one kept a third from the top. Click a line to seek there; scrolling
   by hand stops following for 4 seconds. At the bottom: where the lyrics came from and a ±0.5 s offset for
   lyrics that run early or late (kept per track).
 - **Island button:** a small lyrics icon in the center island while the track has lyrics; it opens the panel.
-- **Settings** (the panel's gear): *Auto show* (While playing / On track change / Off), *Local .lrc first*,
+- **Settings** (the panel's gear): *Auto show* (While playing / On track change / Off), *Strip*, *Local .lrc first*,
   *Online lookup (LRCLIB)*.
 
 Needs irori with plugin API `hold()` (irori PR "Plugin API: hold").

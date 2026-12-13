@@ -225,7 +225,7 @@ Column {
         anchors.centerIn: parent
         spacing: 3
         Repeater {
-          model: ["2 lines", "1 line", "Track + line"]
+          model: ["2 lines", "1 line", "Track + line", "Lyric only"]
           Rectangle {
             id: opt2
             required property string modelData
@@ -239,7 +239,7 @@ Column {
         }
       }
     }
-    Small { text: "Track + line puts the title, the artist and the current line in the island's own row." }
+    Small { text: "Track + line puts the title, the artist and the current line in the island's own row; Lyric only puts just the current line there." }
     Item { width: 1; height: 4 }
     Repeater {
       model: [

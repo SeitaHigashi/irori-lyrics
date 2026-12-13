@@ -6,6 +6,7 @@ import QtQuick.Window
 //   "1 line": the current line only, 360px wide.
 //   "Track + line": no strip: this stands in for the island's own row (api.hold row) as one line of
 //     ♪ title, artist | current lyric.
+//   "Lyric only": also the island's row, holding only the current lyric, centred.
 // A lyric is never cut with …: a line that doesn't fit wraps. The width never changes from line to line
 // (Track + line: set once per track from its widest line, up to 60% of the screen; artist, then title
 // shrink with … first, the title down to 120px). A click opens the panel.
@@ -16,7 +17,8 @@ Item {
   readonly property var t: api.theme
   readonly property string style: st?.stripStyle ?? "2 lines"
   readonly property bool inline: style === "Track + line"
-  readonly property bool flush: inline   // PluginPanel: no padding, this is the row
+  readonly property bool lyricOnly: style === "Lyric only"
+  readonly property bool flush: inline || lyricOnly   // PluginPanel: no padding, this is the row
 
   // Track + line widths (px): the fixed parts, the widest lyric of the track, and the cap.
   readonly property real cap: Math.max(360, Screen.width * 0.6)
@@ -41,10 +43,13 @@ Item {
   readonly property real titleRoom: Math.max(titleMin, Math.min(titleW, cap - fixedW - lyricRoom))
   readonly property real artistRoom: Math.max(0, Math.min(artistW, cap - fixedW - lyricRoom - titleRoom))
   readonly property real inlineW: Math.ceil(fixedW + lyricRoom + titleRoom + artistRoom)
+  // Lyric only: the widest line plus 20px each side, up to the cap (longer lines wrap).
+  readonly property real onlyW: Math.ceil(Math.max(200, Math.min(cap, lyricW + 1 + 40)))
 
   // The host stretches this item to the panel; the panel takes its width from implicitWidth.
-  implicitWidth: inline ? inlineW : 360
-  implicitHeight: inline ? Math.max(t.islandHeight, inlineLyric.implicitHeight + 12) : stack.implicitHeight
+  implicitWidth: inline ? inlineW : lyricOnly ? onlyW : 360
+  implicitHeight: inline ? Math.max(t.islandHeight, inlineLyric.implicitHeight + 12)
+                : lyricOnly ? Math.max(t.islandHeight, onlyLyric.implicitHeight + 12) : stack.implicitHeight
 
   // A line change: the old line fades out and the new one fades in (none with reduced motion).
   property string shownCur: st?.current ?? ""
@@ -58,15 +63,15 @@ Item {
   }
   SequentialAnimation {
     id: swap
-    NumberAnimation { targets: [stack, inlineLyric]; property: "opacity"; to: 0; duration: root.t.animMs / 2; easing.type: Easing.InCubic }
+    NumberAnimation { targets: [stack, inlineLyric, onlyLyric]; property: "opacity"; to: 0; duration: root.t.animMs / 2; easing.type: Easing.InCubic }
     ScriptAction { script: { root.shownCur = root.st.current; root.shownNext = root.st.next; } }
-    NumberAnimation { targets: [stack, inlineLyric]; property: "opacity"; to: 1; duration: root.t.animMs / 2; easing.type: Easing.OutCubic }
+    NumberAnimation { targets: [stack, inlineLyric, onlyLyric]; property: "opacity"; to: 1; duration: root.t.animMs / 2; easing.type: Easing.OutCubic }
   }
 
   // ---- 2 lines / 1 line ----
   Column {
     id: stack
-    visible: !root.inline
+    visible: !root.inline && !root.lyricOnly
     width: parent.width
     spacing: 3
     Text {
@@ -126,6 +131,20 @@ Item {
       font.family: root.t.font; font.pixelSize: 13; font.weight: Font.DemiBold
       color: root.t.accent
     }
+  }
+
+  // ---- Lyric only ----
+  Text {
+    id: onlyLyric
+    visible: root.lyricOnly
+    x: 20
+    width: parent.width - 40
+    anchors.verticalCenter: parent.verticalCenter
+    horizontalAlignment: Text.AlignHCenter
+    wrapMode: Text.Wrap
+    text: root.shownCur
+    font.family: root.t.font; font.pixelSize: 13; font.weight: Font.DemiBold
+    color: root.t.accent
   }
 
   MouseArea {
