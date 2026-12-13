@@ -1,57 +1,131 @@
 import QtQuick
+import QtQuick.Window
 
-// The two-line strip under the center island while synced lyrics play (held by State through
-// api.hold): the current line in the accent colour, the next one dimmed. A click opens the panel.
+// What State keeps open under the center island while synced lyrics play (api.hold). Settings › Strip:
+//   "2 lines": the current line in the accent colour and the next one dimmed, 360px wide.
+//   "1 line": the current line only, 360px wide.
+//   "Track + line": no strip: this stands in for the island's own row (api.hold row) as one line of
+//     ♪ title, artist | current lyric.
+// A lyric is never cut with …: a line that doesn't fit wraps. The width never changes from line to line
+// (Track + line: set once per track from its widest line, up to 60% of the screen; artist, then title
+// shrink with … first). A click opens the panel.
 Item {
   id: root
   required property var api
   readonly property var st: api.state
   readonly property var t: api.theme
-  width: 360
-  implicitHeight: 40
+  readonly property string style: st?.stripStyle ?? "2 lines"
+  readonly property bool inline: style === "Track + line"
+  readonly property bool flush: inline   // PluginPanel: no padding, this is the row
 
-  // A line change slides the pair up by one line (none with Low battery mode's reduced motion).
+  // Track + line widths (px): the fixed parts, the widest lyric of the track, and the cap.
+  readonly property real cap: Math.max(360, Screen.width * 0.6)
+  readonly property int fixedW: 14 + 14 + 10 + 10 + 10 + 1 + 10 + 16   // pads, ♪, gaps, divider
+  property real lyricW: 0
+  function measure() {
+    let w = 0;
+    for (const l of st?.lines ?? []) w = Math.max(w, lyricMetrics.advanceWidth(l.text));
+    lyricW = Math.ceil(w);
+  }
+  Component.onCompleted: measure()
+  Connections { target: root.st; function onLinesChanged() { root.measure(); } }
+  FontMetrics { id: lyricMetrics; font.family: root.t.font; font.pixelSize: 13; font.weight: Font.DemiBold }
+  FontMetrics { id: titleMetrics; font.family: root.t.font; font.pixelSize: 13; font.weight: Font.Medium }
+  FontMetrics { id: artistMetrics; font.family: root.t.font; font.pixelSize: 13 }
+  readonly property real titleW: Math.ceil(titleMetrics.advanceWidth(st?.title ?? "")) + 1
+  readonly property real artistW: Math.ceil(artistMetrics.advanceWidth(st?.artist ?? "")) + 1
+  // The lyric gets what it needs first; what is left goes to the title, then the artist.
+  readonly property real lyricRoom: Math.max(120, Math.min(lyricW + 1, cap - fixedW))
+  readonly property real titleRoom: Math.max(0, Math.min(titleW, cap - fixedW - lyricRoom))
+  readonly property real artistRoom: Math.max(0, Math.min(artistW, cap - fixedW - lyricRoom - titleRoom))
+  readonly property real inlineW: Math.ceil(fixedW + lyricRoom + titleRoom + artistRoom)
+
+  width: inline ? inlineW : 360
+  implicitWidth: width
+  implicitHeight: inline ? Math.max(t.islandHeight, inlineLyric.implicitHeight + 12) : stack.implicitHeight
+
+  // A line change: the old line fades out and the new one fades in (none with reduced motion).
   property string shownCur: st?.current ?? ""
   property string shownNext: st?.next ?? ""
   Connections {
     target: root.st
-    function onIndexChanged() {
+    function onCurrentChanged() {
       if (root.api.reduceMotion || !root.api.active) { root.shownCur = root.st.current; root.shownNext = root.st.next; return; }
-      slide.restart();
+      swap.restart();
     }
   }
   SequentialAnimation {
-    id: slide
-    NumberAnimation { target: pair; property: "y"; to: -10; duration: root.t.animMs / 2; easing.type: Easing.InCubic }
-    ScriptAction { script: { root.shownCur = root.st.current; root.shownNext = root.st.next; pair.y = 10; } }
-    NumberAnimation { target: pair; property: "y"; to: 0; duration: root.t.animMs / 2; easing.type: Easing.OutCubic }
+    id: swap
+    NumberAnimation { targets: [stack, inlineLyric]; property: "opacity"; to: 0; duration: root.t.animMs / 2; easing.type: Easing.InCubic }
+    ScriptAction { script: { root.shownCur = root.st.current; root.shownNext = root.st.next; } }
+    NumberAnimation { targets: [stack, inlineLyric]; property: "opacity"; to: 1; duration: root.t.animMs / 2; easing.type: Easing.OutCubic }
   }
 
-  Item {
-    anchors.fill: parent
-    clip: true
-    Column {
-      id: pair
+  // ---- 2 lines / 1 line ----
+  Column {
+    id: stack
+    visible: !root.inline
+    width: parent.width
+    spacing: 3
+    Text {
       width: parent.width
-      spacing: 3
-      Text {
-        width: parent.width
-        horizontalAlignment: Text.AlignHCenter
-        elide: Text.ElideRight
-        text: root.shownCur
-        font.family: root.t.font; font.pixelSize: 13; font.weight: Font.DemiBold
-        color: root.t.accent
-      }
-      Text {
-        width: parent.width
-        horizontalAlignment: Text.AlignHCenter
-        elide: Text.ElideRight
-        text: root.shownNext
-        font.family: root.t.font; font.pixelSize: 12
-        color: root.t.fgDim
-      }
+      horizontalAlignment: Text.AlignHCenter
+      wrapMode: Text.Wrap
+      text: root.shownCur
+      font.family: root.t.font; font.pixelSize: 13; font.weight: Font.DemiBold
+      color: root.t.accent
+    }
+    Text {
+      visible: root.style === "2 lines" && text !== ""
+      width: parent.width
+      horizontalAlignment: Text.AlignHCenter
+      wrapMode: Text.Wrap
+      text: root.shownNext
+      font.family: root.t.font; font.pixelSize: 12
+      color: root.t.fgDim
     }
   }
+
+  // ---- Track + line ----
+  Row {
+    visible: root.inline
+    x: 14
+    height: parent.height
+    spacing: 10
+    Text {
+      anchors.verticalCenter: parent.verticalCenter
+      width: 14
+      text: String.fromCodePoint(0xF075A)   // music
+      font.family: root.t.mono; font.pixelSize: 14; color: root.t.fg
+    }
+    Text {
+      visible: root.titleRoom >= 12
+      anchors.verticalCenter: parent.verticalCenter
+      width: root.titleRoom
+      elide: Text.ElideRight
+      text: root.st?.title ?? ""
+      font.family: root.t.font; font.pixelSize: 13; font.weight: Font.Medium; color: root.t.fg
+    }
+    Text {
+      visible: root.artistRoom >= 12
+      anchors.verticalCenter: parent.verticalCenter
+      width: root.artistRoom
+      elide: Text.ElideRight
+      text: root.st?.artist ?? ""
+      font.family: root.t.font; font.pixelSize: 13; color: root.t.fgDim
+    }
+    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 14; color: root.t.outline }
+    Text {
+      id: inlineLyric
+      anchors.verticalCenter: parent.verticalCenter
+      width: root.lyricRoom
+      wrapMode: Text.Wrap
+      text: root.shownCur
+      font.family: root.t.font; font.pixelSize: 13; font.weight: Font.DemiBold
+      color: root.t.accent
+    }
+  }
+
   MouseArea {
     anchors.fill: parent
     cursorShape: Qt.PointingHandCursor

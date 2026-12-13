@@ -39,7 +39,7 @@ QtObject {
   property real offset: 0          // seconds added to the position (per track, kept in the cache)
   property bool noPosition: false  // the player plays but never reports a position
   property int index: -1           // current line (synced)
-  readonly property string current: index >= 0 ? lines[index].text : (synced ? "♪" : "")
+  readonly property string current: index >= 0 && index < lines.length ? lines[index].text : (synced ? "♪" : "")
   readonly property string next: synced && index + 1 < lines.length ? lines[index + 1].text : ""
 
   readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/irori/lyrics"
@@ -60,6 +60,8 @@ QtObject {
 
   // ---- Loading ----
   onTrackChanged: load()
+  // Some players send the file's URL after the title: look beside the file once it arrives.
+  onUrlChanged: if (localFirst && url.startsWith("file://") && (status === "none" || status === "error" || status === "loading")) load()
   onLocalFirstChanged: load()
   onOnlineChanged: if (status !== "ok") load()
   property int gen: 0
@@ -100,15 +102,19 @@ QtObject {
       if (g !== gen) return;
       let c = null;
       try { c = JSON.parse(text); } catch (e) {}
-      if (c && (c.source !== "none" || Date.now() - (c.at ?? 0) < 7 * 86400000)) { use(c); return; }
-      if (localFirst && url.startsWith("file://")) readLocal(g); else ask(g);
+      const local = localFirst && url.startsWith("file://");
+      if (c && c.source !== "none") { use(c); return; }
+      if (local) { readLocal(g, c); return; }
+      if (c && Date.now() - (c.at ?? 0) < 7 * 86400000) { use(c); return; }
+      ask(g);
     });
   }
-  function readLocal(g) {
+  function readLocal(g, miss) {
     const path = decodeURIComponent(url.slice(7)).replace(/\.[^./]+$/, "") + ".lrc";
     fileText(path, text => {
       if (g !== gen) return;
       if (text && /\[\d+:\d+/.test(text)) store({ source: "local", synced: text, plain: "" });
+      else if (miss && Date.now() - (miss.at ?? 0) < 7 * 86400000) use(miss);
       else ask(g);
     });
   }
