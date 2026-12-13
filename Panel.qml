@@ -216,6 +216,31 @@ Column {
     }
     Small { text: "The strip under the island. Never over a fullscreen window or in low battery mode." }
     Item { width: 1; height: 4 }
+    Text { text: "Strip"; font.family: root.t.font; font.pixelSize: 12; font.weight: Font.Medium; color: root.t.fg }
+    Rectangle {
+      width: seg2.implicitWidth + 6; height: 32; radius: 9
+      color: root.ink(0.05)
+      Row {
+        id: seg2
+        anchors.centerIn: parent
+        spacing: 3
+        Repeater {
+          model: ["2 lines", "1 line", "Track + line"]
+          Rectangle {
+            id: opt2
+            required property string modelData
+            readonly property bool on: (root.st?.stripStyle ?? "2 lines") === modelData
+            width: opt2Text.implicitWidth + 20; height: 26; radius: 7
+            color: on ? root.card : "transparent"
+            Text { id: opt2Text; anchors.centerIn: parent; text: opt2.modelData; font.family: root.t.font; font.pixelSize: 12
+              font.weight: opt2.on ? Font.DemiBold : Font.Normal; color: root.t.fg }
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.api.set("strip", opt2.modelData) }
+          }
+        }
+      }
+    }
+    Small { text: "Track + line puts the title, the artist and the current line in the island's own row." }
+    Item { width: 1; height: 4 }
     Repeater {
       model: [
         { key: "localFirst", name: "Local .lrc first", sub: "A .lrc file beside the playing file" },

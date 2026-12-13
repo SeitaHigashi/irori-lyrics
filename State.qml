@@ -16,6 +16,7 @@ QtObject {
   readonly property string autoShow: api.settings.autoShow ?? "While playing"   // / "On track change" / "Off"
   readonly property bool localFirst: api.settings.localFirst ?? true
   readonly property bool online: api.settings.online ?? true
+  readonly property string stripStyle: api.settings.strip ?? "2 lines"   // / "1 line" / "Track + line"
   property bool settingsOpen: false
 
   // The player: a playing one, else the first.
@@ -51,7 +52,9 @@ QtObject {
   property bool burst: false
   readonly property bool wantHold: synced && !noPosition && !api.lowBattery && playing
     && (autoShow === "While playing" || (autoShow === "On track change" && burst))
-  onWantHoldChanged: if (wantHold) { release.stop(); api.hold?.("Strip", true); } else release.restart()
+  function holdStrip() { api.hold?.("Strip", true, { row: stripStyle === "Track + line" }); }
+  onWantHoldChanged: if (wantHold) { release.stop(); holdStrip(); } else release.restart()
+  onStripStyleChanged: if (wantHold) holdStrip()
   property Timer release: Timer { interval: 3000; onTriggered: s.api.hold?.("Strip", false) }
   property Timer burstEnd: Timer { interval: 4000; onTriggered: s.burst = false }
 
