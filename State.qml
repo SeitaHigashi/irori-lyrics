@@ -1,0 +1,236 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Services.Mpris
+
+// Shared by the element, the strip and the panel: the playing track's lyrics and the current line.
+// Lyrics come from a .lrc beside the playing file, else LRCLIB (lrclib.net, no key), and are cached
+// per track in ~/.cache/irori/lyrics/ (misses too, rechecked after 7 days), so a track is looked up once.
+// Power: the line timer runs only while a part is on screen (api.active) and the track plays. It is a
+// single shot to the next line's start that re-reads the player's position each time, never a poll.
+QtObject {
+  id: s
+  required property var api
+
+  // Settings (the panel's gear)
+  readonly property string autoShow: api.settings.autoShow ?? "While playing"   // / "On track change" / "Off"
+  readonly property bool localFirst: api.settings.localFirst ?? true
+  readonly property bool online: api.settings.online ?? true
+  property bool settingsOpen: false
+
+  // The player: a playing one, else the first.
+  readonly property var players: Mpris.players.values
+  readonly property MprisPlayer player: players.find(p => p.isPlaying) ?? players[0] ?? null
+  readonly property bool playing: player?.isPlaying ?? false
+  readonly property string title: player?.trackTitle ?? ""
+  readonly property string artist: player?.trackArtist ?? ""
+  readonly property string album: player?.trackAlbum ?? ""
+  readonly property real length: player?.length ?? 0
+  readonly property string url: player?.metadata?.["xesam:url"] ?? ""
+  readonly property string track: title ? artist + "\n" + title + "\n" + Math.round(length) : ""
+
+  // "" (no track) | "loading" | "ok" | "none" (nothing found) | "error" (couldn't ask)
+  property string status: ""
+  property string source: ""       // "local" / "LRCLIB"
+  property var lines: []           // synced: [{ t: seconds, text }], sorted
+  property var plain: []           // unsynced: [text]
+  readonly property bool synced: status === "ok" && lines.length > 0
+  property real offset: 0          // seconds added to the position (per track, kept in the cache)
+  property bool noPosition: false  // the player plays but never reports a position
+  property int index: -1           // current line (synced)
+  readonly property string current: index >= 0 ? lines[index].text : (synced ? "♪" : "")
+  readonly property string next: synced && index + 1 < lines.length ? lines[index + 1].text : ""
+
+  readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/irori/lyrics"
+  readonly property string agent: "irori-lyrics (https://github.com/SeitaHigashi/irori-lyrics)"
+  Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", cacheDir])
+
+  // ---- Showing the strip (api.hold) ----
+  // While playing: held as long as synced lyrics play. On track change: held for 4 s after a new track.
+  // Low battery mode and Off: never on its own. After a pause it stays for 3 s.
+  property bool burst: false
+  readonly property bool wantHold: synced && !noPosition && !api.lowBattery && playing
+    && (autoShow === "While playing" || (autoShow === "On track change" && burst))
+  onWantHoldChanged: if (wantHold) { release.stop(); api.hold("Strip", true); } else release.restart()
+  property Timer release: Timer { interval: 3000; onTriggered: s.api.hold("Strip", false) }
+  property Timer burstEnd: Timer { interval: 4000; onTriggered: s.burst = false }
+
+  // ---- Loading ----
+  onTrackChanged: load()
+  onLocalFirstChanged: load()
+  onOnlineChanged: if (status !== "ok") load()
+  property int gen: 0
+
+  function key() {
+    // A file name for the cache from artist, title and length (FNV-1a, two 32-bit halves).
+    let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
+    for (let i = 0; i < track.length; i++) {
+      const c = track.charCodeAt(i);
+      a = Math.imul(a ^ c, 0x01000193) >>> 0;
+      b = Math.imul(b ^ c, 0x01000193 + 0x2c) >>> 0;
+    }
+    return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+  }
+  function cachePath() { return cacheDir + "/" + key() + ".json"; }
+
+  function reset() {
+    lines = []; plain = []; index = -1; offset = 0; noPosition = false; source = "";
+    lineTimer.stop();
+  }
+  function load() {
+    gen++;
+    reset();
+    if (!track) { status = ""; return; }
+    status = "loading";
+    burst = autoShow === "On track change";
+    if (burst) burstEnd.restart();
+    readCache(gen);
+  }
+  function retry() {
+    Quickshell.execDetached(["rm", "-f", cachePath()]);
+    load();
+  }
+
+  // Cache: { source, synced, plain, offset, at } (source "none" = a miss).
+  function readCache(g) {
+    fileText(cachePath(), text => {
+      if (g !== gen) return;
+      let c = null;
+      try { c = JSON.parse(text); } catch (e) {}
+      if (c && (c.source !== "none" || Date.now() - (c.at ?? 0) < 7 * 86400000)) { use(c); return; }
+      if (localFirst && url.startsWith("file://")) readLocal(g); else ask(g);
+    });
+  }
+  function readLocal(g) {
+    const path = decodeURIComponent(url.slice(7)).replace(/\.[^./]+$/, "") + ".lrc";
+    fileText(path, text => {
+      if (g !== gen) return;
+      if (text && /\[\d+:\d+/.test(text)) store({ source: "local", synced: text, plain: "" });
+      else ask(g);
+    });
+  }
+  // LRCLIB: /api/get with every field (exact match), else /api/search by title + artist, a length within 2 s.
+  function ask(g) {
+    if (!online || api.pauseSync) { status = "none"; return; }
+    const q = o => Object.keys(o).map(k => k + "=" + encodeURIComponent(o[k])).join("&");
+    const fail = () => { if (g === gen) status = "error"; };
+    const search = () => get("https://lrclib.net/api/search?" + q({ track_name: title, artist_name: artist }), (code, j) => {
+      if (g !== gen) return;
+      if (code !== 200 || !Array.isArray(j)) { fail(); return; }
+      const near = j.filter(r => !length || Math.abs((r.duration ?? 0) - length) <= 2);
+      const r = near.find(r => r.syncedLyrics) ?? near.find(r => r.plainLyrics);
+      store(r ? { source: "LRCLIB", synced: r.syncedLyrics ?? "", plain: r.plainLyrics ?? "" } : { source: "none" });
+    });
+    if (!length || !album) { search(); return; }
+    get("https://lrclib.net/api/get?" + q({ track_name: title, artist_name: artist, album_name: album, duration: Math.round(length) }), (code, j) => {
+      if (g !== gen) return;
+      if (code === 200 && j && (j.syncedLyrics || j.plainLyrics))
+        store({ source: "LRCLIB", synced: j.syncedLyrics ?? "", plain: j.plainLyrics ?? "" });
+      else if (code === 404 || code === 200) search();
+      else fail();
+    });
+  }
+  function get(u, done) {
+    const x = new XMLHttpRequest();
+    x.open("GET", u);
+    x.setRequestHeader("User-Agent", agent);
+    x.setRequestHeader("Lrclib-Client", agent);
+    x.timeout = 10000;
+    x.onreadystatechange = () => {
+      if (x.readyState !== XMLHttpRequest.DONE) return;
+      let j = null;
+      try { j = JSON.parse(x.responseText); } catch (e) {}
+      done(x.status, j);
+    };
+    x.send();
+  }
+  function store(c) {
+    c.at = Date.now();
+    c.offset = 0;
+    writer.path = cachePath();
+    writer.setText(JSON.stringify(c));
+    use(c);
+  }
+  function setOffset(v) {
+    offset = Math.round(v * 10) / 10;
+    fileText(cachePath(), text => {
+      let c = null;
+      try { c = JSON.parse(text); } catch (e) {}
+      if (!c) return;
+      c.offset = offset;
+      writer.path = cachePath();
+      writer.setText(JSON.stringify(c));
+    });
+    resync();
+  }
+
+  function use(c) {
+    if (!c || c.source === "none") { status = "none"; return; }
+    source = c.source;
+    offset = c.offset ?? 0;
+    lines = parse(c.synced ?? "");
+    plain = lines.length ? [] : String(c.plain ?? "").split("\n");
+    status = lines.length || plain.join("").trim() ? "ok" : "none";
+    resync();
+  }
+  // LRC: "[mm:ss.xx]text", several time tags per line allowed; [offset:±ms] shifts every line.
+  function parse(text) {
+    const out = [];
+    let shift = 0;
+    for (const raw of String(text).split(/\r?\n/)) {
+      const o = raw.match(/^\[offset:\s*([+-]?\d+)\]/i);
+      if (o) { shift = parseInt(o[1]) / 1000; continue; }
+      const tags = [];
+      let rest = raw, m;
+      while ((m = rest.match(/^\[(\d+):(\d+(?:[.:]\d+)?)\]/))) {
+        tags.push(parseInt(m[1]) * 60 + parseFloat(m[2].replace(":", ".")));
+        rest = rest.slice(m[0].length);
+      }
+      const words = rest.replace(/<\d+:\d+(?:\.\d+)?>/g, "").trim() || "♪";
+      for (const t of tags) out.push({ t: Math.max(0, t - shift), text: words });
+    }
+    return out.sort((a, b) => a.t - b.t);
+  }
+
+  // ---- Following the position ----
+  // One timer to the next line's start; position read fresh each time (the player's own clock).
+  readonly property bool following: synced && api.active
+  onFollowingChanged: resync()
+  onPlayingChanged: { playSince = playing ? Date.now() : 0; resync(); }
+  property Connections watch: Connections {
+    target: s.player
+    function onPositionChanged() { s.resync(); }   // seeks (and irori's own refreshes)
+    function onRateChanged() { s.resync(); }
+  }
+  property double playSince: 0
+  function resync() {
+    lineTimer.stop();
+    if (!following || !player) return;
+    const pos = player.position + offset;
+    if (playing && player.position === 0 && playSince && Date.now() - playSince > 6000 && length > 0) noPosition = true;
+    let i = -1;
+    for (let k = 0; k < lines.length && lines[k].t <= pos; k++) i = k;
+    index = i;
+    if (!playing || i + 1 >= lines.length) return;
+    const rate = player.rate > 0 ? player.rate : 1;
+    lineTimer.interval = Math.max(30, Math.ceil((lines[i + 1].t - pos) / rate * 1000) + 20);
+    lineTimer.start();
+  }
+  onPlayerChanged: playSince = playing ? Date.now() : 0
+  property Timer lineTimer: Timer { onTriggered: s.resync() }
+
+  function seek(t) {
+    if (!player?.canSeek) return;
+    player.position = Math.max(0, t - offset);
+    resync();
+  }
+
+  // ---- Files ----
+  property FileView reader: FileView { blockLoading: true; printErrors: false }
+  property FileView writer: FileView { printErrors: false; atomicWrites: true }
+  function fileText(path, done) {
+    reader.path = "";
+    reader.path = path;
+    done(reader.text() ?? "");
+  }
+}

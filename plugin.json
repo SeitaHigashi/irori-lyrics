@@ -1,0 +1,11 @@
+{
+  "id": "lyrics",
+  "name": "Lyrics",
+  "api": 1,
+  "state": "State.qml",
+  "items": [
+    { "kind": "island", "island": "center", "name": "Lyrics", "source": "Widget.qml", "panel": "Panel" },
+    { "kind": "panel", "island": "center", "name": "Panel", "source": "Panel.qml" },
+    { "kind": "panel", "island": "center", "name": "Strip", "source": "Strip.qml" }
+  ]
+}
