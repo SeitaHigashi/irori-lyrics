@@ -40,8 +40,8 @@ Item {
   readonly property real artistRoom: Math.max(0, Math.min(artistW, cap - fixedW - lyricRoom - titleRoom))
   readonly property real inlineW: Math.ceil(fixedW + lyricRoom + titleRoom + artistRoom)
 
-  width: inline ? inlineW : 360
-  implicitWidth: width
+  // The host stretches this item to the panel; the panel takes its width from implicitWidth.
+  implicitWidth: inline ? inlineW : 360
   implicitHeight: inline ? Math.max(t.islandHeight, inlineLyric.implicitHeight + 12) : stack.implicitHeight
 
   // A line change: the old line fades out and the new one fades in (none with reduced motion).
