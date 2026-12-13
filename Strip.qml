@@ -8,7 +8,7 @@ import QtQuick.Window
 //     ♪ title, artist | current lyric.
 // A lyric is never cut with …: a line that doesn't fit wraps. The width never changes from line to line
 // (Track + line: set once per track from its widest line, up to 60% of the screen; artist, then title
-// shrink with … first). A click opens the panel.
+// shrink with … first, the title down to 120px). A click opens the panel.
 Item {
   id: root
   required property var api
@@ -34,9 +34,11 @@ Item {
   FontMetrics { id: artistMetrics; font.family: root.t.font; font.pixelSize: 13 }
   readonly property real titleW: Math.ceil(titleMetrics.advanceWidth(st?.title ?? "")) + 1
   readonly property real artistW: Math.ceil(artistMetrics.advanceWidth(st?.artist ?? "")) + 1
-  // The lyric gets what it needs first; what is left goes to the title, then the artist.
-  readonly property real lyricRoom: Math.max(120, Math.min(lyricW + 1, cap - fixedW))
-  readonly property real titleRoom: Math.max(0, Math.min(titleW, cap - fixedW - lyricRoom))
+  // The title keeps at least 120px (all of it when shorter); the lyric gets what it needs of the rest
+  // (wrapping past that), and what is left goes to the rest of the title, then the artist.
+  readonly property real titleMin: Math.min(titleW, 120)
+  readonly property real lyricRoom: Math.max(120, Math.min(lyricW + 1, cap - fixedW - titleMin))
+  readonly property real titleRoom: Math.max(titleMin, Math.min(titleW, cap - fixedW - lyricRoom))
   readonly property real artistRoom: Math.max(0, Math.min(artistW, cap - fixedW - lyricRoom - titleRoom))
   readonly property real inlineW: Math.ceil(fixedW + lyricRoom + titleRoom + artistRoom)
 
