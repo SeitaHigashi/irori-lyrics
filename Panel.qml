@@ -26,7 +26,7 @@ Column {
     Text {
       anchors.centerIn: parent
       text: ib.code ? String.fromCodePoint(ib.code) : ib.label
-      font.family: root.t.mono; font.pixelSize: ib.code ? 14 : 12; color: root.t.fg
+      font.family: root.t.mono; font.pixelSize: ib.code ? root.t.iconMd : root.t.textMd; color: root.t.fg
     }
     MouseArea { id: hover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ib.clicked() }
   }
@@ -34,7 +34,7 @@ Column {
     width: parent.width
     wrapMode: Text.Wrap
     font.family: root.t.font
-    font.pixelSize: 11
+    font.pixelSize: root.t.textSm
     color: root.t.fgDim
   }
 
@@ -48,13 +48,13 @@ Column {
       Text {
         width: parent.width; elide: Text.ElideRight
         text: root.st?.settingsOpen ? "Lyrics · Settings" : (root.st?.title || "Lyrics")
-        font.family: root.t.font; font.pixelSize: 13; font.weight: Font.DemiBold; color: root.t.fg
+        font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.DemiBold; color: root.t.fg
       }
       Text {
         visible: !root.st?.settingsOpen && !!root.st?.artist
         width: parent.width; elide: Text.ElideRight
         text: root.st?.artist ?? ""
-        font.family: root.t.font; font.pixelSize: 11; color: root.t.fgDim
+        font.family: root.t.font; font.pixelSize: root.t.textSm; color: root.t.fgDim
       }
     }
     IconButton {
@@ -89,7 +89,7 @@ Column {
           default: return "Nothing is playing";
           }
         }
-        font.family: root.t.font; font.pixelSize: 13; color: root.t.fgDim
+        font.family: root.t.font; font.pixelSize: root.t.textLg; color: root.t.fgDim
       }
       Rectangle {
         visible: ["none", "error"].includes(root.st?.status ?? "")
@@ -97,7 +97,7 @@ Column {
         width: again.implicitWidth + 24; height: 28; radius: 8
         color: Qt.alpha(root.t.accent, againHover.containsMouse ? 0.2 : 0.12)
         Text { id: again; anchors.centerIn: parent; text: (root.st?.status === "error") ? "Retry" : "Search again"
-          font.family: root.t.font; font.pixelSize: 12; font.weight: Font.Medium; color: root.t.accent }
+          font.family: root.t.font; font.pixelSize: root.t.textMd; font.weight: Font.Medium; color: root.t.accent }
         MouseArea { id: againHover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.st.retry() }
       }
     }
@@ -140,7 +140,7 @@ Column {
           wrapMode: Text.Wrap
           text: list.synced ? line.modelData.text : line.modelData
           font.family: root.t.font
-          font.pixelSize: line.cur ? 15 : 13
+          font.pixelSize: line.cur ? root.t.textXl : root.t.textLg
           font.weight: line.cur ? Font.DemiBold : Font.Normal
           color: line.cur ? root.t.accent : !list.synced ? root.t.fg : root.ink(line.past ? 0.35 : 0.6)
           Behavior on font.pixelSize { enabled: !root.api.reduceMotion; NumberAnimation { duration: root.t.animMs } }
@@ -169,7 +169,7 @@ Column {
         if (st.noPosition) return "This player doesn't report its position";
         return (st.source === "local" ? "Local .lrc" : st.source) + (st.synced ? " · synced" : " · not synced");
       }
-      font.family: root.t.font; font.pixelSize: 11; color: root.t.fgDim
+      font.family: root.t.font; font.pixelSize: root.t.textSm; color: root.t.fgDim
     }
     Row {
       visible: (root.st?.synced ?? false) && !root.st.noPosition
@@ -180,7 +180,7 @@ Column {
         width: 48; height: 22
         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
         text: { const o = root.st?.offset ?? 0; return (o > 0 ? "+" : o < 0 ? "−" : "±") + Math.abs(o).toFixed(1) + " s"; }
-        font.family: root.t.mono; font.pixelSize: 11; color: root.t.fg
+        font.family: root.t.mono; font.pixelSize: root.t.textSm; color: root.t.fg
       }
       IconButton { label: "+"; height: 22; onClicked: root.st.setOffset(root.st.offset + 0.5) }
     }
@@ -191,7 +191,7 @@ Column {
     visible: root.st?.settingsOpen ?? false
     width: parent.width
     spacing: 8
-    Text { text: "Auto show"; font.family: root.t.font; font.pixelSize: 12; font.weight: Font.Medium; color: root.t.fg }
+    Text { text: "Auto show"; font.family: root.t.font; font.pixelSize: root.t.textMd; font.weight: Font.Medium; color: root.t.fg }
     Rectangle {
       width: seg.implicitWidth + 6; height: 32; radius: 9
       color: root.ink(0.05)
@@ -207,7 +207,7 @@ Column {
             readonly property bool on: (root.st?.autoShow ?? "While playing") === modelData
             width: optText.implicitWidth + 20; height: 26; radius: 7
             color: on ? root.card : "transparent"
-            Text { id: optText; anchors.centerIn: parent; text: opt.modelData; font.family: root.t.font; font.pixelSize: 12
+            Text { id: optText; anchors.centerIn: parent; text: opt.modelData; font.family: root.t.font; font.pixelSize: root.t.textMd
               font.weight: opt.on ? Font.DemiBold : Font.Normal; color: root.t.fg }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.api.set("autoShow", opt.modelData) }
           }
@@ -216,7 +216,7 @@ Column {
     }
     Small { text: "The strip under the island. Never over a fullscreen window or in low battery mode." }
     Item { width: 1; height: 4 }
-    Text { text: "Strip"; font.family: root.t.font; font.pixelSize: 12; font.weight: Font.Medium; color: root.t.fg }
+    Text { text: "Strip"; font.family: root.t.font; font.pixelSize: root.t.textMd; font.weight: Font.Medium; color: root.t.fg }
     Rectangle {
       width: seg2.implicitWidth + 6; height: 32; radius: 9
       color: root.ink(0.05)
@@ -232,7 +232,7 @@ Column {
             readonly property bool on: (root.st?.stripStyle ?? "2 lines") === modelData
             width: opt2Text.implicitWidth + 20; height: 26; radius: 7
             color: on ? root.card : "transparent"
-            Text { id: opt2Text; anchors.centerIn: parent; text: opt2.modelData; font.family: root.t.font; font.pixelSize: 12
+            Text { id: opt2Text; anchors.centerIn: parent; text: opt2.modelData; font.family: root.t.font; font.pixelSize: root.t.textMd
               font.weight: opt2.on ? Font.DemiBold : Font.Normal; color: root.t.fg }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.api.set("strip", opt2.modelData) }
           }
@@ -254,8 +254,8 @@ Column {
         height: 40
         Column {
           anchors.verticalCenter: parent.verticalCenter
-          Text { text: sw.modelData.name; font.family: root.t.font; font.pixelSize: 12; font.weight: Font.Medium; color: root.t.fg }
-          Text { text: sw.modelData.sub; font.family: root.t.font; font.pixelSize: 11; color: root.t.fgDim }
+          Text { text: sw.modelData.name; font.family: root.t.font; font.pixelSize: root.t.textMd; font.weight: Font.Medium; color: root.t.fg }
+          Text { text: sw.modelData.sub; font.family: root.t.font; font.pixelSize: root.t.textSm; color: root.t.fgDim }
         }
         Rectangle {
           anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
