@@ -31,9 +31,9 @@ Item {
   }
   Component.onCompleted: measure()
   Connections { target: root.st; function onLinesChanged() { root.measure(); } }
-  FontMetrics { id: lyricMetrics; font.family: root.t.font; font.pixelSize: 13; font.weight: Font.DemiBold }
-  FontMetrics { id: titleMetrics; font.family: root.t.font; font.pixelSize: 13; font.weight: Font.Medium }
-  FontMetrics { id: artistMetrics; font.family: root.t.font; font.pixelSize: 13 }
+  FontMetrics { id: lyricMetrics; font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.DemiBold }
+  FontMetrics { id: titleMetrics; font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.Medium }
+  FontMetrics { id: artistMetrics; font.family: root.t.font; font.pixelSize: root.t.textLg }
   readonly property real titleW: Math.ceil(titleMetrics.advanceWidth(st?.title ?? "")) + 1
   readonly property real artistW: Math.ceil(artistMetrics.advanceWidth(st?.artist ?? "")) + 1
   // The title keeps at least 120px (all of it when shorter); the lyric gets what it needs of the rest
@@ -79,7 +79,7 @@ Item {
       horizontalAlignment: Text.AlignHCenter
       wrapMode: Text.Wrap
       text: root.shownCur
-      font.family: root.t.font; font.pixelSize: 13; font.weight: Font.DemiBold
+      font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.DemiBold
       color: root.t.accent
     }
     Text {
@@ -88,7 +88,7 @@ Item {
       horizontalAlignment: Text.AlignHCenter
       wrapMode: Text.Wrap
       text: root.shownNext
-      font.family: root.t.font; font.pixelSize: 12
+      font.family: root.t.font; font.pixelSize: root.t.textMd
       color: root.t.fgDim
     }
   }
@@ -103,7 +103,7 @@ Item {
       anchors.verticalCenter: parent.verticalCenter
       width: 14
       text: String.fromCodePoint(0xF075A)   // music
-      font.family: root.t.mono; font.pixelSize: 14; color: root.t.fg
+      font.family: root.t.mono; font.pixelSize: root.t.iconMd; color: root.t.fg
     }
     Text {
       visible: root.titleRoom >= 12
@@ -111,7 +111,7 @@ Item {
       width: root.titleRoom
       elide: Text.ElideRight
       text: root.st?.title ?? ""
-      font.family: root.t.font; font.pixelSize: 13; font.weight: Font.Medium; color: root.t.fg
+      font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.Medium; color: root.t.fg
     }
     Text {
       visible: root.artistRoom >= 12
@@ -119,7 +119,7 @@ Item {
       width: root.artistRoom
       elide: Text.ElideRight
       text: root.st?.artist ?? ""
-      font.family: root.t.font; font.pixelSize: 13; color: root.t.fgDim
+      font.family: root.t.font; font.pixelSize: root.t.textLg; color: root.t.fgDim
     }
     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 14; color: root.t.outline }
     Text {
@@ -128,7 +128,7 @@ Item {
       width: root.lyricRoom
       wrapMode: Text.Wrap
       text: root.shownCur
-      font.family: root.t.font; font.pixelSize: 13; font.weight: Font.DemiBold
+      font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.DemiBold
       color: root.t.accent
     }
   }
@@ -143,7 +143,7 @@ Item {
     horizontalAlignment: Text.AlignHCenter
     wrapMode: Text.Wrap
     text: root.shownCur
-    font.family: root.t.font; font.pixelSize: 13; font.weight: Font.DemiBold
+    font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.DemiBold
     color: root.t.accent
   }
 
