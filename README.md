@@ -28,6 +28,19 @@ Every result, including "not found", is cached in `~/.cache/irori/lyrics/`, so e
 (a miss is checked again after 7 days). Lyrics without timestamps show as plain text in the panel, and the
 strip doesn't open for them. Spotify's own lyrics are not available through its public API, so they aren't used.
 
+## AI tools
+
+With irori's AI tool registry (irori 0.7+), the plugin offers one tool to an AI (irori-agent, or any MCP client when
+irori's MCP server is on). It only reads, so it runs without asking (Settings › AI tools).
+
+| Tool | Does |
+|---|---|
+| `lyrics.current` | The line being sung now, with the previous and next line; `all` adds the whole lyrics |
+
+It uses the song the media player on this computer has (the same player the strip follows) and the same cache,
+`.lrc` file and LRCLIB lookup. It waits up to 8 seconds for a lookup that is still running, and says so when no
+lyrics were found. Unsynced lyrics have no current line.
+
 ## Power
 
 Nothing runs while the strip and the panel are hidden. While they show, one single-shot timer wakes at the

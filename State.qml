@@ -242,4 +242,50 @@ QtObject {
     reader.path = path;
     done(reader.text() ?? "");
   }
+
+  // ---- For AI tools (tools/Current.qml) ----
+  // Answers from the song the player has now. A lookup that is still running is waited for (8 s at most);
+  // the lyrics come from the same cache / .lrc / LRCLIB path as the strip, so nothing extra is fetched.
+  property var aiWaiting: []
+  onStatusChanged: if (status !== "loading" && aiWaiting.length) Qt.callLater(aiFlush)
+  property Timer aiTimeout: Timer { interval: 8000; onTriggered: s.aiFlush() }
+  function aiFlush() {
+    aiTimeout.stop();
+    const q = aiWaiting; aiWaiting = [];
+    for (const f of q) f();
+  }
+  function aiReady(done) {
+    if (status !== "loading") { done(); return; }
+    aiWaiting = aiWaiting.concat([done]);
+    aiTimeout.restart();
+  }
+  // all: the whole text too (cut at 6000 characters). → { error } or { data }.
+  function aiNow(all) {
+    if (!player || !track) return { error: "nothing is playing" };
+    const o = { title, artist, playing };
+    if (status === "loading") { o.found = false; o.reason = "still searching for the lyrics, ask again in a moment"; return { data: o }; }
+    if (status !== "ok") {
+      o.found = false;
+      o.reason = status === "error" ? "the lyrics lookup failed (network?)" : "no lyrics found for this song";
+      return { data: o };
+    }
+    o.found = true; o.source = source; o.synced = synced;
+    if (synced) {
+      player.positionChanged();   // the position is only re-read on this signal
+      const pos = player.position + offset;
+      let i = -1;
+      for (let k = 0; k < lines.length && lines[k].t <= pos; k++) i = k;
+      o.position_s = Math.round(pos);
+      o.current = i >= 0 ? lines[i].text : "(before the first line)";
+      if (i > 0) o.previous = lines[i - 1].text;
+      if (i + 1 < lines.length) o.next = lines[i + 1].text;
+    } else {
+      o.note = "these lyrics have no timestamps, so the current line is unknown";
+    }
+    if (all) {
+      const text = (synced ? lines.map(l => l.text) : plain).join("\n");
+      o.lyrics = text.length > 6000 ? text.slice(0, 6000) + "…" : text;
+    }
+    return { data: o };
+  }
 }
