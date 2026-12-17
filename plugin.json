@@ -7,5 +7,22 @@
     { "kind": "island", "island": "center", "name": "Lyrics", "source": "Widget.qml", "panel": "Panel" },
     { "kind": "panel", "island": "center", "name": "Panel", "source": "Panel.qml" },
     { "kind": "panel", "island": "center", "name": "Strip", "source": "Strip.qml" }
+  ],
+  "tools": [
+    {
+      "name": "current",
+      "title": "Lyrics: Current line",
+      "source": "tools/Current.qml",
+      "description": "The lyric line being sung right now (with the one before and after) for the song the media player on this computer is playing; with all=true also the whole lyrics. Says so when no lyrics were found or the search is still running.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "all": { "type": "boolean", "description": "Also return the whole lyrics" }
+        }
+      },
+      "annotations": { "readOnlyHint": true },
+      "keywords": ["歌詞", "リリックス", "今の歌詞", "歌っている", "曲", "lyrics", "current line", "song", "sung", "now playing"],
+      "timeoutMs": 12000
+    }
   ]
 }
