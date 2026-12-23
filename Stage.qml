@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell.Widgets
 
 // The lyrics in irori's bottom island (a `sheet` part): artwork and track on the left, big lines on the right with
 // the current one in the middle. Half size shows two lines before and after it, full size three. A click on a line
@@ -34,10 +35,9 @@ Item {
       anchors.verticalCenter: parent.verticalCenter
       width: root.full ? Math.min(360, root.width * 0.225, root.height * 0.5) : Math.min(220, root.width * 0.2, root.height * 0.55)
       spacing: 12
-      Rectangle {
+      ClippingRectangle {
         width: side.width; height: width; radius: 14
         color: root.t.accent
-        clip: true
         Text { anchors.centerIn: parent; visible: art.status !== Image.Ready; text: String.fromCodePoint(0xF075A)   // music
           font.family: root.t.mono; font.pixelSize: root.t.iconHero; color: root.t.onAccent }
         Image {
@@ -96,10 +96,12 @@ Item {
         model: synced ? root.st.lines : (root.st?.plain?.length ? root.st.plain : (root.st?.lines ?? []).map(l => l.text))
         boundsBehavior: Flickable.StopAtBounds
         property bool follow: true
+        property real curH: 0
+        Binding { list.curH: list.currentItem?.height ?? 0; delayed: true }   // read directly it is a binding loop
         currentIndex: synced && follow ? Math.max(0, cur) : -1
         highlightRangeMode: synced && follow ? ListView.StrictlyEnforceRange : ListView.NoHighlightRange
-        preferredHighlightBegin: (height - (currentItem?.height ?? 0)) / 2
-        preferredHighlightEnd: (height + (currentItem?.height ?? 0)) / 2
+        preferredHighlightBegin: (height - curH) / 2
+        preferredHighlightEnd: (height + curH) / 2
         highlightMoveDuration: root.api.reduceMotion ? 0 : root.t.animMs * 2
         onMovementStarted: { follow = false; resume.stop(); }
         onMovementEnded: resume.restart()
