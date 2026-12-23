@@ -12,11 +12,14 @@ follows the playback position. It reads the track and position over MPRIS, so it
 - **Panel:** every line, the current one kept a third from the top. Click a line to seek there; scrolling
   by hand stops following for 4 seconds. At the bottom: where the lyrics came from and a ±0.5 s offset for
   lyrics that run early or late (kept per track).
+- **Bottom island:** the expand button above the panel moves the lyrics to irori's bottom island, over the whole
+  screen or half of it: artwork and track on the left, the current line large in the middle. Click a line to seek;
+  × or Esc closes it. Keybind: `qs ipc call sheet toggle lyrics/Stage`.
 - **Island button:** a small lyrics icon in the center island while the track has lyrics; it opens the panel.
 - **Settings** (the panel's gear): *Auto show* (While playing / On track change / Off), *Strip*, *Local .lrc first*,
   *Online lookup (LRCLIB)*.
 
-Needs irori with plugin API `hold()` (irori PR "Plugin API: hold").
+Needs irori 0.18 or later (the bottom island, `sheet` items); older versions reject the plugin.
 
 ## Where lyrics come from
 
@@ -44,7 +47,8 @@ lyrics were found. Unsynced lyrics have no current line.
 ## Power
 
 Nothing runs while the strip and the panel are hidden. While they show, one single-shot timer wakes at the
-start of the next line and re-reads the player's position, so there is no polling and the lines can't drift.
+start of the next line and re-reads the player's position, so there is no polling and the lines can't drift. The
+bottom island also moves its clock once a second, only while it is open and the track plays.
 In irori's low battery mode the strip doesn't open on its own, line changes aren't animated, and nothing is
 fetched online (the cache still works). The strip never shows over a fullscreen window.
 
