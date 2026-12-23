@@ -96,14 +96,17 @@ Item {
         model: synced ? root.st.lines : (root.st?.plain?.length ? root.st.plain : (root.st?.lines ?? []).map(l => l.text))
         boundsBehavior: Flickable.StopAtBounds
         property bool follow: true
-        property real curH: 0
-        Binding { list.curH: list.currentItem?.height ?? 0; delayed: true }   // read directly it is a binding loop
+        // The current line's middle stays in the middle. Not highlightRangeMode: it doesn't re-centre when a line
+        // wraps as it grows.
+        topMargin: synced ? height / 2 : 0
+        bottomMargin: topMargin
+        highlightFollowsCurrentItem: false
+        readonly property real target: currentItem ? currentItem.y + (currentItem.height - height) / 2 : NaN
+        onTargetChanged: if (!isNaN(target)) { glide.to = target; glide.restart(); }
+        onSyncedChanged: if (!synced) { glide.stop(); positionViewAtBeginning(); }
+        NumberAnimation { id: glide; target: list; property: "contentY"; easing.type: Easing.OutCubic; duration: root.api.reduceMotion ? 0 : root.t.animMs * 2 }
         currentIndex: synced && follow ? Math.max(0, cur) : -1
-        highlightRangeMode: synced && follow ? ListView.StrictlyEnforceRange : ListView.NoHighlightRange
-        preferredHighlightBegin: (height - curH) / 2
-        preferredHighlightEnd: (height + curH) / 2
-        highlightMoveDuration: root.api.reduceMotion ? 0 : root.t.animMs * 2
-        onMovementStarted: { follow = false; resume.stop(); }
+        onMovementStarted: { glide.stop(); follow = false; resume.stop(); }
         onMovementEnded: resume.restart()
         Timer { id: resume; interval: 4000; onTriggered: list.follow = true }
 
