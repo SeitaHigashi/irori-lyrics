@@ -102,9 +102,16 @@ Item {
         bottomMargin: topMargin
         highlightFollowsCurrentItem: false
         readonly property real target: currentItem ? currentItem.y + (currentItem.height - height) / 2 : NaN
-        onTargetChanged: if (!isNaN(target)) { glide.to = target; glide.restart(); }
-        onSyncedChanged: if (!synced) { glide.stop(); positionViewAtBeginning(); }
-        NumberAnimation { id: glide; target: list; property: "contentY"; easing.type: Easing.OutCubic; duration: root.api.reduceMotion ? 0 : root.t.animMs * 2 }
+        // Later, once the margin, the model and the current line of a new track are all in.
+        function place() {
+          glide.stop();
+          if (!synced) contentY = originY;
+          else if (!isNaN(target)) { glide.to = target; glide.start(); }
+        }
+        onTargetChanged: if (synced) Qt.callLater(place)
+        onSyncedChanged: Qt.callLater(place)
+        onModelChanged: Qt.callLater(place)
+        NumberAnimation { id: glide; onFinished: if (list.synced && !isNaN(list.target)) list.contentY = list.target; target: list; property: "contentY"; easing.type: Easing.OutCubic; duration: root.api.reduceMotion ? 0 : root.t.animMs * 2 }
         currentIndex: synced && follow ? Math.max(0, cur) : -1
         onMovementStarted: { glide.stop(); follow = false; resume.stop(); }
         onMovementEnded: resume.restart()
@@ -125,7 +132,7 @@ Item {
             width: parent.width
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
-            text: list.synced ? line.modelData.text : line.modelData
+            text: line.modelData.text ?? line.modelData   // a map or, unsynced, a string
             font.family: root.t.font
             font.pixelSize: line.isCur ? (root.full ? root.t.textStage : root.t.textDisplay) : (root.full ? root.t.textHuge : root.t.textXl)
             font.weight: line.isCur ? Font.DemiBold : Font.Medium
