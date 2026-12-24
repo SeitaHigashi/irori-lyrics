@@ -54,17 +54,33 @@ Item {
   // A line change: the old line fades out and the new one fades in (none with reduced motion).
   property string shownCur: st?.current ?? ""
   property string shownNext: st?.next ?? ""
+  property int shownLine: st?.index ?? -1
+  readonly property var shownWords: st?.wordsAt(shownLine) ?? null
+  // Fading out, the old line stays fully sung.
+  readonly property int shownSung: !st || st.at.line < shownLine ? 0 : st.at.line === shownLine ? st.at.words : (shownWords?.length ?? 0)
+  function show() { shownCur = st.current; shownNext = st.next; shownLine = st.index; }
+  component Words: WordText {
+    words: root.shownWords ?? []
+    sung: root.shownSung
+    color: root.t.accent
+    dim: root.t.fgDim
+    family: root.t.font
+    pixelSize: root.t.textLg
+    animate: !root.api.reduceMotion
+  }
   Connections {
     target: root.st
-    function onCurrentChanged() {
-      if (root.api.reduceMotion || !root.api.active) { root.shownCur = root.st.current; root.shownNext = root.st.next; return; }
-      swap.restart();
-    }
+    function onCurrentChanged() { root.change(); }
+    function onIndexChanged() { root.change(); }   // the same text twice in a row: its words start over
+  }
+  function change() {
+    if (api.reduceMotion || !api.active) show();
+    else swap.restart();
   }
   SequentialAnimation {
     id: swap
     NumberAnimation { targets: [stack, inlineLyric, onlyLyric]; property: "opacity"; to: 0; duration: root.t.animMs / 2; easing.type: Easing.InCubic }
-    ScriptAction { script: { root.shownCur = root.st.current; root.shownNext = root.st.next; } }
+    ScriptAction { script: root.show() }
     NumberAnimation { targets: [stack, inlineLyric, onlyLyric]; property: "opacity"; to: 1; duration: root.t.animMs / 2; easing.type: Easing.OutCubic }
   }
 
@@ -75,12 +91,17 @@ Item {
     width: parent.width
     spacing: 3
     Text {
+      visible: !root.shownWords
       width: parent.width
       horizontalAlignment: Text.AlignHCenter
       wrapMode: Text.Wrap
       text: root.shownCur
       font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.DemiBold
       color: root.t.accent
+    }
+    Words {
+      visible: !!root.shownWords
+      width: parent.width
     }
     Text {
       visible: root.style === "2 lines" && text !== ""
@@ -122,29 +143,45 @@ Item {
       font.family: root.t.font; font.pixelSize: root.t.textLg; color: root.t.fgDim
     }
     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 14; color: root.t.outline }
-    Text {
+    Item {
       id: inlineLyric
       anchors.verticalCenter: parent.verticalCenter
       width: root.lyricRoom
-      wrapMode: Text.Wrap
-      text: root.shownCur
-      font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.DemiBold
-      color: root.t.accent
+      implicitHeight: root.shownWords ? inlineWords.implicitHeight : inlineText.implicitHeight
+      height: implicitHeight
+      Text {
+        id: inlineText
+        visible: !root.shownWords
+        width: parent.width
+        wrapMode: Text.Wrap
+        text: root.shownCur
+        font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.DemiBold
+        color: root.t.accent
+      }
+      Words { id: inlineWords; visible: !!root.shownWords; width: parent.width; centered: false }
     }
   }
 
   // ---- Lyric only ----
-  Text {
+  Item {
     id: onlyLyric
     visible: root.lyricOnly
     x: 20
     width: parent.width - 40
     anchors.verticalCenter: parent.verticalCenter
-    horizontalAlignment: Text.AlignHCenter
-    wrapMode: Text.Wrap
-    text: root.shownCur
-    font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.DemiBold
-    color: root.t.accent
+    implicitHeight: root.shownWords ? onlyWords.implicitHeight : onlyText.implicitHeight
+    height: implicitHeight
+    Text {
+      id: onlyText
+      visible: !root.shownWords
+      width: parent.width
+      horizontalAlignment: Text.AlignHCenter
+      wrapMode: Text.Wrap
+      text: root.shownCur
+      font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.DemiBold
+      color: root.t.accent
+    }
+    Words { id: onlyWords; visible: !!root.shownWords; width: parent.width }
   }
 
   MouseArea {

@@ -2,12 +2,13 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
+import "lyrics.js" as Lyrics
 
 // Shared by the element, the strip and the panel: the playing track's lyrics and the current line.
 // Lyrics come from a .lrc beside the playing file, else LRCLIB (lrclib.net, no key), and are cached
 // per track in ~/.cache/irori/lyrics/ (misses too, rechecked after 7 days), so a track is looked up once.
 // Power: the line timer runs only while a part is on screen (api.active) and the track plays. It is a
-// single shot to the next line's start that re-reads the player's position each time, never a poll.
+// single shot to the next word's (or line's) start that re-reads the player's position each time, never a poll.
 QtObject {
   id: s
   required property var api
@@ -17,6 +18,9 @@ QtObject {
   readonly property bool localFirst: api.settings.localFirst ?? true
   readonly property bool online: api.settings.online ?? true
   readonly property string stripStyle: api.settings.strip ?? "2 lines"   // / "1 line" / "Track + line" / "Lyric only"
+  readonly property bool wordByWord: api.settings.wordByWord ?? true
+  readonly property real lead: api.settings.lead ?? 0   // seconds every track is shown early
+  onLeadChanged: resync()
   property bool settingsOpen: false
   property int stages: 0   // open bottom islands (Stage.qml); the strip would only repeat them
 
@@ -34,12 +38,19 @@ QtObject {
   // "" (no track) | "loading" | "ok" | "none" (nothing found) | "error" (couldn't ask)
   property string status: ""
   property string source: ""       // "local" / "LRCLIB"
-  property var lines: []           // synced: [{ t: seconds, text }], sorted
+  property var lines: []           // synced: [{ t: seconds, text, words?: [{ t, text }] }], sorted
   property var plain: []           // unsynced: [text]
   readonly property bool synced: status === "ok" && lines.length > 0
   property real offset: 0          // seconds added to the position (per track, kept in the cache)
   property bool noPosition: false  // the player plays but never reports a position
   property int index: -1           // current line (synced)
+  property var at: ({ line: -1, words: 0 })   // the current line and how many of its words are sung
+  // Low battery mode goes back to whole lines.
+  readonly property bool words: wordByWord && !api.lowBattery
+  readonly property bool hasWords: lines.some(l => !!l.words)
+  onWordsChanged: resync()
+  // The words to animate on line i, or null: it lights up whole.
+  function wordsAt(i) { return words && !noPosition ? (lines[i]?.words ?? null) : null; }
   readonly property string current: index >= 0 && index < lines.length ? lines[index].text : (synced ? "♪" : "")
   readonly property string next: synced && index + 1 < lines.length ? lines[index + 1].text : ""
 
@@ -80,7 +91,7 @@ QtObject {
   function cachePath() { return cacheDir + "/" + key() + ".json"; }
 
   function reset() {
-    lines = []; plain = []; index = -1; offset = 0; noPosition = false; source = "";
+    lines = []; plain = []; index = -1; at = { line: -1, words: 0 }; offset = 0; noPosition = false; source = "";
     lineTimer.stop();
   }
   function load() {
@@ -97,13 +108,15 @@ QtObject {
     load();
   }
 
-  // Cache: { source, synced, plain, offset, at } (source "none" = a miss).
+  // Cache: { source, synced, words, plain, offset, at } (source "none" = a miss; words = the Lyricsfile, if
+  // it has word times). An LRCLIB entry from before `words` is looked up once more, keeping its offset.
   function readCache(g) {
     fileText(cachePath(), text => {
       if (g !== gen) return;
       let c = null;
       try { c = JSON.parse(text); } catch (e) {}
       const local = localFirst && url.startsWith("file://");
+      if (c?.source === "LRCLIB" && c.words === undefined && online && !api.pauseSync) { ask(g, c); return; }
       if (c && c.source !== "none") { use(c); return; }
       if (local) { readLocal(g, c); return; }
       if (c && Date.now() - (c.at ?? 0) < 7 * 86400000) { use(c); return; }
@@ -120,23 +133,30 @@ QtObject {
     });
   }
   // LRCLIB: /api/get with every field (exact match), else /api/search by title + artist, a length within 2 s.
-  function ask(g) {
+  // An exact match without word times is also searched once, for a record that has them.
+  // old: the cached entry being looked up again; it stays if nothing better comes.
+  function ask(g, old) {
     if (!online || api.pauseSync) { status = "none"; return; }
     const q = o => Object.keys(o).map(k => k + "=" + encodeURIComponent(o[k])).join("&");
-    const fail = () => { if (g === gen) status = "error"; };
-    const search = () => get("https://lrclib.net/api/search?" + q({ track_name: title, artist_name: artist }), (code, j) => {
+    const save = r => store({ source: "LRCLIB", synced: r.syncedLyrics ?? "", plain: r.plainLyrics ?? "",
+      words: r.hasWordSync ? r.lyricsfile ?? "" : "", offset: old?.offset });
+    const has = r => !!(r && (r.syncedLyrics || r.plainLyrics));
+    const fail = () => { if (g !== gen) return; if (old) use(old); else status = "error"; };
+    const search = exact => get("https://lrclib.net/api/search?" + q({ track_name: title, artist_name: artist }), (code, j) => {
       if (g !== gen) return;
-      if (code !== 200 || !Array.isArray(j)) { fail(); return; }
+      if (code !== 200 || !Array.isArray(j)) { if (exact) save(exact); else fail(); return; }
       const near = j.filter(r => !length || Math.abs((r.duration ?? 0) - length) <= 2);
-      const r = near.find(r => r.syncedLyrics) ?? near.find(r => r.plainLyrics);
-      store(r ? { source: "LRCLIB", synced: r.syncedLyrics ?? "", plain: r.plainLyrics ?? "" } : { source: "none" });
+      const r = near.find(r => r.hasWordSync && has(r)) ?? (exact?.syncedLyrics ? exact : null)
+        ?? near.find(r => r.syncedLyrics) ?? exact ?? near.find(r => r.plainLyrics);
+      if (r) save(r);
+      else if (old) store(Object.assign(old, { words: "" }));
+      else store({ source: "none" });
     });
-    if (!length || !album) { search(); return; }
+    if (!length || !album) { search(null); return; }
     get("https://lrclib.net/api/get?" + q({ track_name: title, artist_name: artist, album_name: album, duration: Math.round(length) }), (code, j) => {
       if (g !== gen) return;
-      if (code === 200 && j && (j.syncedLyrics || j.plainLyrics))
-        store({ source: "LRCLIB", synced: j.syncedLyrics ?? "", plain: j.plainLyrics ?? "" });
-      else if (code === 404 || code === 200) search();
+      if (code === 200 && has(j)) { if (j.hasWordSync) save(j); else search(j); }
+      else if (code === 404 || code === 200) search(null);
       else fail();
     });
   }
@@ -156,7 +176,7 @@ QtObject {
   }
   function store(c) {
     c.at = Date.now();
-    c.offset = 0;
+    c.offset = c.offset ?? 0;
     writer.path = cachePath();
     writer.setText(JSON.stringify(c));
     use(c);
@@ -178,32 +198,14 @@ QtObject {
     if (!c || c.source === "none") { status = "none"; return; }
     source = c.source;
     offset = c.offset ?? 0;
-    lines = parse(c.synced ?? "");
+    const timed = Lyrics.lyricsfile(c.words);
+    lines = timed.length ? timed : Lyrics.lrc(c.synced ?? "");
     plain = lines.length ? [] : String(c.plain ?? "").split("\n");
     status = lines.length || plain.join("").trim() ? "ok" : "none";
     resync();
   }
-  // LRC: "[mm:ss.xx]text", several time tags per line allowed; [offset:±ms] shifts every line.
-  function parse(text) {
-    const out = [];
-    let shift = 0;
-    for (const raw of String(text).split(/\r?\n/)) {
-      const o = raw.match(/^\[offset:\s*([+-]?\d+)\]/i);
-      if (o) { shift = parseInt(o[1]) / 1000; continue; }
-      const tags = [];
-      let rest = raw, m;
-      while ((m = rest.match(/^\[(\d+):(\d+(?:[.:]\d+)?)\]/))) {
-        tags.push(parseInt(m[1]) * 60 + parseFloat(m[2].replace(":", ".")));
-        rest = rest.slice(m[0].length);
-      }
-      const words = rest.replace(/<\d+:\d+(?:\.\d+)?>/g, "").trim() || "♪";
-      for (const t of tags) out.push({ t: Math.max(0, t - shift), text: words });
-    }
-    return out.sort((a, b) => a.t - b.t);
-  }
-
   // ---- Following the position ----
-  // One timer to the next line's start; position read fresh each time (the player's own clock).
+  // One timer to the next word's or line's start; position read fresh each time (the player's own clock).
   readonly property bool following: synced && api.active
   onFollowingChanged: resync()
   onPlayingChanged: { playSince = playing ? Date.now() : 0; resync(); }
@@ -216,14 +218,17 @@ QtObject {
   function resync() {
     lineTimer.stop();
     if (!following || !player) return;
-    const pos = player.position + offset;
+    const pos = player.position + offset + lead;
     if (playing && player.position === 0 && playSince && Date.now() - playSince > 6000 && length > 0) noPosition = true;
     let i = -1;
     for (let k = 0; k < lines.length && lines[k].t <= pos; k++) i = k;
+    const w = wordsAt(i), n = Lyrics.sung(w, pos);
+    at = { line: i, words: n };   // before index, so a new line never shows the last one's count
     index = i;
-    if (!playing || i + 1 >= lines.length) return;
+    const next = Math.min(w && n < w.length ? w[n].t : Infinity, i + 1 < lines.length ? lines[i + 1].t : Infinity);
+    if (!playing || next === Infinity) return;
     const rate = player.rate > 0 ? player.rate : 1;
-    lineTimer.interval = Math.max(30, Math.ceil((lines[i + 1].t - pos) / rate * 1000) + 20);
+    lineTimer.interval = Math.max(30, Math.ceil((next - pos) / rate * 1000) + 20);
     lineTimer.start();
   }
   onPlayerChanged: playSince = playing ? Date.now() : 0

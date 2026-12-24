@@ -9,6 +9,8 @@ follows the playback position. It reads the track and position over MPRIS, so it
   few seconds after a pause. Click it to open the panel. The *Strip* setting picks its form: *2 lines*,
   *1 line*, *Track + line* (the island's own row becomes ♪ title, artist | current line) or *Lyric only*
   (the island's row becomes just the current line, centred). Lyrics are never cut with …: long lines wrap.
+- **Word by word:** when the lyrics have word times, the current line starts dim and each word lights up as it
+  is sung, rising a little while it is. Lines without word times light up whole; times are never guessed.
 - **Panel:** every line, the current one kept a third from the top. Click a line to seek there; scrolling
   by hand stops following for 4 seconds. At the bottom: where the lyrics came from and a ±0.5 s offset for
   lyrics that run early or late (kept per track).
@@ -17,15 +19,17 @@ follows the playback position. It reads the track and position over MPRIS, so it
   × or Esc closes it. Keybind: `qs ipc call sheet toggle lyrics/Stage`.
 - **Island button:** a small lyrics icon in the center island while the track has lyrics; it opens the panel.
 - **Settings** (the panel's gear): *Auto show* (While playing / On track change / Off), *Strip*, *Local .lrc first*,
-  *Online lookup (LRCLIB)*.
+  *Online lookup (LRCLIB)*, *Word by word*, *Show early* (0.0–3.0 s: every track is shown that much ahead, on top of
+  its own offset).
 
 Needs irori 0.18 or later (the bottom island, `sheet` items); older versions reject the plugin.
 
 ## Where lyrics come from
 
-1. A `.lrc` file next to the playing file (when the player reports a `file://` URL), if *Local .lrc first* is on.
+1. A `.lrc` file (word tags `<mm:ss.xx>` are read) next to the playing file (when the player reports a `file://` URL), if *Local .lrc first* is on.
 2. [LRCLIB](https://lrclib.net), a free lyrics database that needs no key: an exact lookup by title, artist,
-   album and length, else a search by title and artist with a length within 2 seconds.
+   album and length, else a search by title and artist with a length within 2 seconds. A record with word times
+   ([Lyricsfile](https://github.com/tranxuanthang/lyricsfile)) is preferred.
 
 Every result, including "not found", is cached in `~/.cache/irori/lyrics/`, so each track is looked up once
 (a miss is checked again after 7 days). Lyrics without timestamps show as plain text in the panel, and the
@@ -47,9 +51,9 @@ lyrics were found. Unsynced lyrics have no current line.
 ## Power
 
 Nothing runs while the strip and the panel are hidden. While they show, one single-shot timer wakes at the
-start of the next line and re-reads the player's position, so there is no polling and the lines can't drift. The
+start of the next word (or line) and re-reads the player's position, so there is no polling and the lines can't drift. The
 bottom island also moves its clock once a second, only while it is open and the track plays.
-In irori's low battery mode the strip doesn't open on its own, line changes aren't animated, and nothing is
+In irori's low battery mode the strip doesn't open on its own, lines light up whole, line changes aren't animated, and nothing is
 fetched online (the cache still works). The strip never shows over a fullscreen window.
 
 ## Install

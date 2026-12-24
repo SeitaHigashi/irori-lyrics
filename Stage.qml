@@ -122,12 +122,31 @@ Item {
           required property var modelData
           required property int index
           readonly property bool isCur: list.synced && index === list.cur
+          readonly property var timed: isCur ? root.st.wordsAt(index) : null
           width: list.width
-          height: words.implicitHeight + (root.full ? 28 : 16)
+          height: (wordLine.item?.implicitHeight ?? words.implicitHeight) + (root.full ? 28 : 16)
           opacity: !list.synced || !list.follow || Math.abs(index - Math.max(0, list.cur)) <= list.span ? 1 : 0
           Behavior on opacity { enabled: !root.api.reduceMotion; NumberAnimation { duration: root.t.animMs } }
+          Loader {
+            id: wordLine
+            active: !!line.timed
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width
+            sourceComponent: WordText {
+              words: line.timed ?? []
+              sung: root.st.at.line === line.index ? root.st.at.words : 0
+              color: root.t.accent
+              dim: root.t.ink(0.45)
+              family: root.t.font
+              pixelSize: root.full ? root.t.textStage : root.t.textDisplay
+              centered: false
+              rise: root.full ? 4 : 2
+              animate: !root.api.reduceMotion
+            }
+          }
           Text {
             id: words
+            visible: !line.timed
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
             wrapMode: Text.Wrap
