@@ -1,7 +1,7 @@
 // node test.js
 const assert = require("assert");
 const src = require("fs").readFileSync(__dirname + "/lyrics.js", "utf8").replace(".pragma library", "");
-const L = new Function(src + "; return { lrc, lyricsfile, sung, rows };")();
+const L = new Function(src + "; return { lrc, lyricsfile, sung, rows, silent };")();
 
 const yaml = `version: '1.0'
 metadata:
@@ -48,4 +48,9 @@ const r = (words, max) => L.rows(w(words), max * 10, s => s.length * 10).map(x =
 assert.deepStrictEqual(r(["ab ", "cd ", "ef"], 5), ["ab cd ", "ef"]);
 assert.deepStrictEqual(r(["ab ", "syl", "la", "ble"], 8), ["ab ", "syllable"]);
 assert.deepStrictEqual(r(["夜", "を", "駆", "け"], 2), ["夜を", "駆け"]);
+// position stuck at 0: only silent when the track never reported one
+assert.strictEqual(L.silent(0, false, 1000, 8000), true);
+assert.strictEqual(L.silent(0, false, 1000, 5000), false);
+assert.strictEqual(L.silent(0, true, 1000, 8000), false);
+assert.strictEqual(L.silent(3, false, 1000, 8000), false);
 console.log("ok");

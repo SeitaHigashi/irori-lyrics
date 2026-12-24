@@ -91,6 +91,7 @@ QtObject {
 
   function reset() {
     lines = []; plain = []; index = -1; at = { line: -1, words: 0 }; offset = 0; noPosition = false; source = "";
+    seen = false; playSince = playing ? Date.now() : 0;   // the 6 s below count per track, not per play
     lineTimer.stop();
   }
   function load() {
@@ -214,11 +215,13 @@ QtObject {
     function onRateChanged() { s.resync(); }
   }
   property double playSince: 0
+  property bool seen: false   // this track has reported a position above 0
   function resync() {
     lineTimer.stop();
     if (!following || !player) return;
     const pos = player.position + offset + lead;
-    if (playing && player.position === 0 && playSince && Date.now() - playSince > 6000 && length > 0) noPosition = true;
+    if (player.position > 0) seen = true;
+    if (playing && length > 0 && Lyrics.silent(player.position, seen, playSince, Date.now())) noPosition = true;
     let i = -1;
     for (let k = 0; k < lines.length && lines[k].t <= pos; k++) i = k;
     const w = wordsAt(i), n = Lyrics.sung(w, pos);
