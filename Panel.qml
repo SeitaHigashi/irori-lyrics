@@ -3,7 +3,7 @@ import QtQuick
 
 // The lyrics panel under the center island: every line, the current one kept a third from the top.
 // A click on a line seeks there; scrolling by hand stops following for 4 s. Source and a ±0.5 s
-// offset at the bottom; the gear shows the settings. It exists only while open.
+// offset at the bottom; the gear opens them in irori Settings. It exists only while open.
 Column {
   id: root
   required property var api
@@ -13,8 +13,6 @@ Column {
   readonly property color card: api?.theme?.card ?? "white"
   width: 420
   spacing: 10
-
-  Component.onDestruction: if (st) st.settingsOpen = false
 
   component IconButton: Rectangle {
     id: ib
@@ -47,11 +45,11 @@ Column {
       width: parent.width - 40
       Text {
         width: parent.width; elide: Text.ElideRight
-        text: root.st?.settingsOpen ? "Lyrics · Settings" : (root.st?.title || "Lyrics")
+        text: root.st?.title || "Lyrics"
         font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.DemiBold; color: root.t.fg
       }
       Text {
-        visible: !root.st?.settingsOpen && !!root.st?.artist
+        visible: !!root.st?.artist
         width: parent.width; elide: Text.ElideRight
         text: root.st?.artist ?? ""
         font.family: root.t.font; font.pixelSize: root.t.textSm; color: root.t.fgDim
@@ -59,14 +57,13 @@ Column {
     }
     IconButton {
       anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-      code: root.st?.settingsOpen ? 0xF0156 : 0xF0493   // close / cog
-      onClicked: root.st.settingsOpen = !root.st.settingsOpen
+      code: 0xF0493   // cog
+      onClicked: root.api.openSettings()
     }
   }
 
   // ---- Lyrics ----
   Item {
-    visible: !root.st?.settingsOpen
     width: parent.width
     height: 300
 
@@ -174,7 +171,6 @@ Column {
 
   // ---- Footer: source + offset ----
   Item {
-    visible: !root.st?.settingsOpen
     width: parent.width
     height: 26
     Rectangle { width: parent.width; height: 1; color: root.t.outline; opacity: 0.5 }
@@ -200,116 +196,6 @@ Column {
         font.family: root.t.mono; font.pixelSize: root.t.textSm; color: root.t.fg
       }
       IconButton { label: "+"; height: 22; onClicked: root.st.setOffset(root.st.offset + 0.5) }
-    }
-  }
-
-  // ---- Settings ----
-  Column {
-    visible: root.st?.settingsOpen ?? false
-    width: parent.width
-    spacing: 8
-    Text { text: "Auto show"; font.family: root.t.font; font.pixelSize: root.t.textMd; font.weight: Font.Medium; color: root.t.fg }
-    Rectangle {
-      width: seg.implicitWidth + 6; height: 32; radius: 9
-      color: root.ink(0.05)
-      Row {
-        id: seg
-        anchors.centerIn: parent
-        spacing: 3
-        Repeater {
-          model: ["While playing", "On track change", "Off"]
-          Rectangle {
-            id: opt
-            required property string modelData
-            readonly property bool on: (root.st?.autoShow ?? "While playing") === modelData
-            width: optText.implicitWidth + 20; height: 26; radius: 7
-            color: on ? root.card : "transparent"
-            Text { id: optText; anchors.centerIn: parent; text: opt.modelData; font.family: root.t.font; font.pixelSize: root.t.textMd
-              font.weight: opt.on ? Font.DemiBold : Font.Normal; color: root.t.fg }
-            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.api.set("autoShow", opt.modelData) }
-          }
-        }
-      }
-    }
-    Small { text: "The strip under the island. Never over a fullscreen window or in low battery mode." }
-    Item { width: 1; height: 4 }
-    Text { text: "Strip"; font.family: root.t.font; font.pixelSize: root.t.textMd; font.weight: Font.Medium; color: root.t.fg }
-    Rectangle {
-      width: seg2.implicitWidth + 6; height: 32; radius: 9
-      color: root.ink(0.05)
-      Row {
-        id: seg2
-        anchors.centerIn: parent
-        spacing: 3
-        Repeater {
-          model: ["2 lines", "1 line", "Track + line", "Lyric only"]
-          Rectangle {
-            id: opt2
-            required property string modelData
-            readonly property bool on: (root.st?.stripStyle ?? "2 lines") === modelData
-            width: opt2Text.implicitWidth + 20; height: 26; radius: 7
-            color: on ? root.card : "transparent"
-            Text { id: opt2Text; anchors.centerIn: parent; text: opt2.modelData; font.family: root.t.font; font.pixelSize: root.t.textMd
-              font.weight: opt2.on ? Font.DemiBold : Font.Normal; color: root.t.fg }
-            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.api.set("strip", opt2.modelData) }
-          }
-        }
-      }
-    }
-    Small { text: "Track + line puts the title, the artist and the current line in the island's own row; Lyric only puts just the current line there." }
-    Item { width: 1; height: 4 }
-    Item {
-      width: parent.width
-      height: 40
-      Column {
-        anchors.verticalCenter: parent.verticalCenter
-        Text { text: "Show early"; font.family: root.t.font; font.pixelSize: root.t.textMd; font.weight: Font.Medium; color: root.t.fg }
-        Text { text: "Every track, on top of its own offset"; font.family: root.t.font; font.pixelSize: root.t.textSm; color: root.t.fgDim }
-      }
-      Row {
-        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-        spacing: 4
-        // Tenths of a second, 0.0 to 3.0.
-        function step(d) { root.api.set("lead", Math.max(0, Math.min(30, Math.round((root.st?.lead ?? 0) * 10) + d)) / 10); }
-        IconButton { label: "−"; height: 22; onClicked: parent.step(-1) }
-        Text {
-          width: 48; height: 22
-          horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-          text: (root.st?.lead ?? 0).toFixed(1) + " s"
-          font.family: root.t.mono; font.pixelSize: root.t.textSm; color: root.t.fg
-        }
-        IconButton { label: "+"; height: 22; onClicked: parent.step(1) }
-      }
-    }
-    Repeater {
-      model: [
-        { key: "wordByWord", name: "Word by word", sub: "When the lyrics have word times. Off uses less power" },
-        { key: "localFirst", name: "Local .lrc first", sub: "A .lrc file beside the playing file" },
-        { key: "online", name: "Online lookup (LRCLIB)", sub: "Once per track, then cached" }
-      ]
-      Item {
-        id: sw
-        required property var modelData
-        readonly property bool on: root.api.settings[modelData.key] ?? true
-        width: parent.width
-        height: 40
-        Column {
-          anchors.verticalCenter: parent.verticalCenter
-          Text { text: sw.modelData.name; font.family: root.t.font; font.pixelSize: root.t.textMd; font.weight: Font.Medium; color: root.t.fg }
-          Text { text: sw.modelData.sub; font.family: root.t.font; font.pixelSize: root.t.textSm; color: root.t.fgDim }
-        }
-        Rectangle {
-          anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-          width: 36; height: 20; radius: 10
-          color: sw.on ? root.t.accent : root.ink(0.15)
-          Rectangle {
-            x: sw.on ? 18 : 2; y: 2; width: 16; height: 16; radius: 8
-            color: root.api?.theme?.onAccent ?? "white"
-            Behavior on x { NumberAnimation { duration: root.t.animMs } }
-          }
-        }
-        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.api.set(sw.modelData.key, !sw.on) }
-      }
     }
   }
 }
