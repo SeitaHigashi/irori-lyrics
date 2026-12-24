@@ -169,6 +169,21 @@ Column {
     }
   }
 
+  // ---- Playback ----
+  Item {
+    visible: !!root.st?.player
+    width: parent.width
+    height: 40
+    Rectangle { width: parent.width; height: 1; color: root.t.outline; opacity: 0.5 }
+    Transport { id: transport; api: root.api; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: 3 }
+    SeekBar {
+      api: root.api
+      anchors.verticalCenter: transport.verticalCenter
+      x: transport.width + 8
+      width: parent.width - x
+    }
+  }
+
   // ---- Footer: source + offset ----
   Item {
     width: parent.width
