@@ -4,7 +4,7 @@
   "api": 1,
   "state": "State.qml",
   "settings": [
-    {"type": "choice", "key": "autoShow", "label": "Auto show", "hint": "The strip under the island. Never over fullscreen or in low battery mode", "options": ["While playing", "On track change", "Off"], "default": "While playing"},
+    {"type": "choice", "key": "autoShow", "label": "Auto show", "hint": "Never over fullscreen or in low battery mode", "options": ["While playing", "On track change", "Off"], "default": "While playing"},
     {"type": "choice", "key": "strip", "label": "Strip", "hint": "What the strip shows", "options": ["2 lines", "1 line", "Track + line", "Lyric only"], "default": "2 lines"},
     {"type": "number", "key": "lead", "label": "Show early", "hint": "Every track, on top of its own offset", "min": 0, "max": 3, "step": 0.1, "unit": "s", "default": 0},
     {"type": "switch", "key": "wordByWord", "label": "Word by word", "hint": "When the lyrics have word times. Off uses less power", "default": true},
