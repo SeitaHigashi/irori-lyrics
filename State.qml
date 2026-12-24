@@ -18,6 +18,7 @@ QtObject {
   readonly property bool online: api.settings.online ?? true
   readonly property string stripStyle: api.settings.strip ?? "2 lines"   // / "1 line" / "Track + line" / "Lyric only"
   property bool settingsOpen: false
+  property int stages: 0   // open bottom islands (Stage.qml); the strip would only repeat them
 
   // The player: a playing one, else the first.
   readonly property var players: Mpris.players.values
@@ -50,10 +51,10 @@ QtObject {
   // While playing: held as long as synced lyrics play. On track change: held for 4 s after a new track.
   // Low battery mode and Off: never on its own. After a pause it stays for 3 s.
   property bool burst: false
-  readonly property bool wantHold: synced && !noPosition && !api.lowBattery && playing
+  readonly property bool wantHold: synced && !noPosition && !api.lowBattery && playing && stages === 0
     && (autoShow === "While playing" || (autoShow === "On track change" && burst))
   function holdStrip() { api.hold?.("Strip", true, { row: stripStyle === "Track + line" || stripStyle === "Lyric only" }); }
-  onWantHoldChanged: if (wantHold) { release.stop(); holdStrip(); } else release.restart()
+  onWantHoldChanged: if (wantHold) { release.stop(); holdStrip(); } else if (stages) api.hold?.("Strip", false); else release.restart()
   onStripStyleChanged: if (wantHold) holdStrip()
   property Timer release: Timer { interval: 3000; onTriggered: s.api.hold?.("Strip", false) }
   property Timer burstEnd: Timer { interval: 4000; onTriggered: s.burst = false }
