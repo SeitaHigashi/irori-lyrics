@@ -36,7 +36,7 @@ Item {
           Text {
             id: word
             required property var modelData
-            width: Math.min(fm.advanceWidth(modelData.text), root.width)
+            width: fm.font ? Math.min(fm.advanceWidth(modelData.text), root.width) : 0   // re-measured when the font changes
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
             text: modelData.text
