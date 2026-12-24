@@ -110,3 +110,8 @@ function rows(words, max, width) {
   if (row.length) out.push(row);
   return out;
 }
+
+// A player that reports no position: still 0 more than 6 s into the track, and never above 0.
+function silent(position, seen, since, now) {
+  return position === 0 && !seen && since > 0 && now - since > 6000;
+}
