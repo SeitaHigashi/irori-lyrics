@@ -21,7 +21,6 @@ QtObject {
   readonly property bool wordByWord: api.settings.wordByWord ?? true
   readonly property real lead: api.settings.lead ?? 0   // seconds every track is shown early
   onLeadChanged: resync()
-  property bool settingsOpen: false
   property int stages: 0   // open bottom islands (Stage.qml); the strip would only repeat them
 
   // The player: a playing one, else the first.

@@ -18,7 +18,7 @@ follows the playback position. It reads the track and position over MPRIS, so it
   screen or half of it: artwork and track on the left, the current line large in the middle. Click a line to seek;
   × or Esc closes it. Keybind: `qs ipc call sheet toggle lyrics/Stage`.
 - **Island button:** a small lyrics icon in the center island while the track has lyrics; it opens the panel.
-- **Settings** (the panel's gear): *Auto show* (While playing / On track change / Off), *Strip*, *Local .lrc first*,
+- **Settings** (the panel's gear opens its page in irori Settings, also under Settings › Plugins; irori 0.20 or later): *Auto show* (While playing / On track change / Off), *Strip*, *Local .lrc first*,
   *Online lookup (LRCLIB)*, *Word by word*, *Show early* (0.0–3.0 s: every track is shown that much ahead, on top of
   its own offset).
 
