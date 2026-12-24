@@ -130,10 +130,27 @@ Column {
         required property int index
         readonly property bool cur: list.synced && index === root.st.index
         readonly property bool past: list.synced && index < root.st.index
+        readonly property var timed: cur ? root.st.wordsAt(index) : null
         width: list.width
-        height: Math.max(30, words.implicitHeight + 10)
+        height: Math.max(30, (wordLine.item?.implicitHeight ?? words.implicitHeight) + 10)
+        Loader {
+          id: wordLine
+          active: !!line.timed
+          anchors.centerIn: parent
+          width: parent.width - 32
+          sourceComponent: WordText {
+            words: line.timed ?? []
+            sung: root.st.at.line === line.index ? root.st.at.words : 0
+            color: root.t.accent
+            dim: root.t.fgDim
+            family: root.t.font
+            pixelSize: root.t.textXl
+            animate: !root.api.reduceMotion
+          }
+        }
         Text {
           id: words
+          visible: !line.timed
           anchors.centerIn: parent
           width: parent.width - 32
           horizontalAlignment: Text.AlignHCenter
@@ -167,7 +184,7 @@ Column {
         const st = root.st;
         if (!st || st.status !== "ok") return "";
         if (st.noPosition) return "This player doesn't report its position";
-        return (st.source === "local" ? "Local .lrc" : st.source) + (st.synced ? " · synced" : " · not synced");
+        return (st.source === "local" ? "Local .lrc" : st.source) + (st.hasWords ? " · word synced" : st.synced ? " · synced" : " · not synced");
       }
       font.family: root.t.font; font.pixelSize: root.t.textSm; color: root.t.fgDim
     }
@@ -241,8 +258,32 @@ Column {
     }
     Small { text: "Track + line puts the title, the artist and the current line in the island's own row; Lyric only puts just the current line there." }
     Item { width: 1; height: 4 }
+    Item {
+      width: parent.width
+      height: 40
+      Column {
+        anchors.verticalCenter: parent.verticalCenter
+        Text { text: "Show early"; font.family: root.t.font; font.pixelSize: root.t.textMd; font.weight: Font.Medium; color: root.t.fg }
+        Text { text: "Every track, on top of its own offset"; font.family: root.t.font; font.pixelSize: root.t.textSm; color: root.t.fgDim }
+      }
+      Row {
+        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+        spacing: 4
+        // Tenths of a second, 0.0 to 3.0.
+        function step(d) { root.api.set("lead", Math.max(0, Math.min(30, Math.round((root.st?.lead ?? 0) * 10) + d)) / 10); }
+        IconButton { label: "−"; height: 22; onClicked: parent.step(-1) }
+        Text {
+          width: 48; height: 22
+          horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+          text: (root.st?.lead ?? 0).toFixed(1) + " s"
+          font.family: root.t.mono; font.pixelSize: root.t.textSm; color: root.t.fg
+        }
+        IconButton { label: "+"; height: 22; onClicked: parent.step(1) }
+      }
+    }
     Repeater {
       model: [
+        { key: "wordByWord", name: "Word by word", sub: "When the lyrics have word times. Off uses less power" },
         { key: "localFirst", name: "Local .lrc first", sub: "A .lrc file beside the playing file" },
         { key: "online", name: "Online lookup (LRCLIB)", sub: "Once per track, then cached" }
       ]
