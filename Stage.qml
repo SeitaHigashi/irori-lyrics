@@ -16,13 +16,6 @@ Item {
   Component.onCompleted: if (st) st.stages++
   Component.onDestruction: if (st) st.stages--
 
-  // The position is computed on read; once a second is enough for the clock, and only while it shows and plays.
-  property real position: 0
-  function tick() { position = player?.position ?? 0; }
-  Timer { running: root.api.active && (root.st?.playing ?? false); repeat: true; triggeredOnStart: true; interval: 1000; onTriggered: root.tick() }
-  Connections { target: root.st; function onIndexChanged() { root.tick(); } function onTrackChanged() { root.tick(); } }
-  function clock(s) { return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0"); }
-
   Row {
     anchors.fill: parent
     anchors.leftMargin: root.full ? root.width * 0.075 : 48
@@ -33,7 +26,7 @@ Item {
     Column {
       id: side
       anchors.verticalCenter: parent.verticalCenter
-      width: root.full ? Math.min(360, root.width * 0.225, root.height * 0.5) : Math.min(220, root.width * 0.2, root.height * 0.55)
+      width: root.full ? Math.min(360, root.width * 0.225, root.height * 0.5) : Math.min(220, root.width * 0.2, root.height * 0.45)
       spacing: 12
       ClippingRectangle {
         width: side.width; height: width; radius: 14
@@ -57,19 +50,8 @@ Item {
         Text { width: parent.width; elide: Text.ElideRight; text: root.st?.artist ?? ""; textFormat: Text.PlainText
           font.family: root.t.font; font.pixelSize: root.t.textLg; color: root.t.fgDim }
       }
-      Row {
-        visible: (root.st?.length ?? 0) > 0 && !(root.st?.noPosition ?? false)
-        width: side.width
-        spacing: 10
-        Text { id: now; text: root.clock(root.position); font.family: root.t.mono; font.pixelSize: root.t.textSm; color: root.t.fgDim }
-        Rectangle {
-          anchors.verticalCenter: parent.verticalCenter
-          width: side.width - now.width - total.width - 20; height: 4; radius: 2
-          color: root.t.ink(0.12)
-          Rectangle { height: 4; radius: 2; color: root.t.accent; width: parent.width * Math.max(0, Math.min(1, root.position / Math.max(1, root.st?.length ?? 1))) }
-        }
-        Text { id: total; text: root.clock(root.st?.length ?? 0); font.family: root.t.mono; font.pixelSize: root.t.textSm; color: root.t.fgDim }
-      }
+      SeekBar { api: root.api; width: side.width }
+      Transport { visible: !!root.player; api: root.api; big: true; anchors.horizontalCenter: parent.horizontalCenter }
     }
 
     Item {

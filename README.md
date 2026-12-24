@@ -2,7 +2,7 @@
 
 A plugin for [irori](https://github.com/SeitaHigashi/irori) that shows the playing track's lyrics and
 follows the playback position. It reads the track and position over MPRIS, so it works with any player
-(Spotify, mpv, Firefox, …).
+(Spotify, mpv, Firefox, …). With several players it follows the one playing, and stays on it when paused.
 
 - **Strip:** when a track with synced lyrics starts, a two-line strip opens under the center island: the
   current line in the accent colour and the next one dimmed. It stays while the track plays and closes a
@@ -12,10 +12,11 @@ follows the playback position. It reads the track and position over MPRIS, so it
 - **Word by word:** when the lyrics have word times, the current line starts dim and each word lights up as it
   is sung, rising a little while it is. Lines without word times light up whole; times are never guessed.
 - **Panel:** every line, the current one kept a third from the top. Click a line to seek there; scrolling
-  by hand stops following for 4 seconds. At the bottom: where the lyrics came from and a ±0.5 s offset for
+  by hand stops following for 4 seconds. Under them: previous, play / pause, next and a seek bar (click or drag),
+  also when no lyrics were found. At the bottom: where the lyrics came from and a ±0.5 s offset for
   lyrics that run early or late (kept per track).
 - **Bottom island:** the expand button above the panel moves the lyrics to irori's bottom island, over the whole
-  screen or half of it: artwork and track on the left, the current line large in the middle. Click a line to seek;
+  screen or half of it: artwork, track, seek bar and playback buttons on the left, the current line large in the middle. Click a line to seek;
   × or Esc closes it. Keybind: `qs ipc call sheet toggle lyrics/Stage`.
 - **Island button:** a small lyrics icon in the center island while the track has lyrics; it opens the panel.
 - **Settings** (the panel's gear opens its page in irori Settings, also under Settings › Plugins; irori 0.20 or later): *Auto show* (While playing / On track change / Off), *Strip*, *Local .lrc first*,

@@ -23,9 +23,12 @@ QtObject {
   onLeadChanged: resync()
   property int stages: 0   // open bottom islands (Stage.qml); the strip would only repeat them
 
-  // The player: a playing one, else the first.
+  // The player: a playing one, else the one that played last (so a pause doesn't move to another), else the first.
   readonly property var players: Mpris.players.values
-  readonly property MprisPlayer player: players.find(p => p.isPlaying) ?? players[0] ?? null
+  readonly property MprisPlayer playingPlayer: players.find(p => p.isPlaying) ?? null
+  property MprisPlayer last: null
+  onPlayingPlayerChanged: if (playingPlayer) last = playingPlayer
+  readonly property MprisPlayer player: playingPlayer ?? (players.includes(last) ? last : players[0] ?? null)
   readonly property bool playing: player?.isPlaying ?? false
   readonly property string title: player?.trackTitle ?? ""
   readonly property string artist: player?.trackArtist ?? ""
@@ -55,7 +58,10 @@ QtObject {
 
   readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/irori/lyrics"
   readonly property string agent: "irori-lyrics (https://github.com/SeitaHigashi/irori-lyrics)"
-  Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", cacheDir])
+  Component.onCompleted: {
+    last = playingPlayer;
+    Quickshell.execDetached(["mkdir", "-p", cacheDir]);
+  }
 
   // ---- Showing the strip (api.hold) ----
   // While playing: held as long as synced lyrics play. On track change: held for 4 s after a new track.
@@ -239,6 +245,13 @@ QtObject {
   function seek(t) {
     if (!player?.canSeek) return;
     player.position = Math.max(0, t - offset);
+    resync();
+  }
+
+  // The seek bar: the player's own seconds, no lyric offset.
+  function seekTo(seconds) {
+    if (!player?.canSeek) return;
+    player.position = Math.max(0, seconds);
     resync();
   }
 
