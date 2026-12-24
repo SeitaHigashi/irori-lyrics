@@ -76,9 +76,10 @@ QtObject {
   property Timer burstEnd: Timer { interval: 4000; onTriggered: s.burst = false }
 
   // ---- Loading ----
-  onTrackChanged: load()
-  // Some players send the file's URL after the title: look beside the file once it arrives.
-  onUrlChanged: if (localFirst && url.startsWith("file://") && (status === "none" || status === "error" || status === "loading")) load()
+  // The title changes before the URL, so wait for the rest of the metadata before reading beside the file.
+  onTrackChanged: Qt.callLater(load)
+  // Some players send the file's URL after the title: look again once it arrives.
+  onUrlChanged: if (localFirst && (source === "local" || status !== "ok")) Qt.callLater(load)
   onLocalFirstChanged: load()
   onOnlineChanged: if (status !== "ok") load()
   property int gen: 0
@@ -123,17 +124,22 @@ QtObject {
       try { c = JSON.parse(text); } catch (e) {}
       const local = localFirst && url.startsWith("file://");
       if (c?.source === "LRCLIB" && c.words === undefined && online && !api.pauseSync) { ask(g, c); return; }
+      // A .lrc entry holds only for the file it was read beside (an older one may hold the previous track's).
+      if (c?.source === "local" && c.url !== url) {
+        if (local) readLocal(g, null, c.offset); else ask(g);
+        return;
+      }
       if (c && c.source !== "none") { use(c); return; }
       if (local) { readLocal(g, c); return; }
       if (c && Date.now() - (c.at ?? 0) < 7 * 86400000) { use(c); return; }
       ask(g);
     });
   }
-  function readLocal(g, miss) {
+  function readLocal(g, miss, offset) {
     const path = decodeURIComponent(url.slice(7)).replace(/\.[^./]+$/, "") + ".lrc";
     fileText(path, text => {
       if (g !== gen) return;
-      if (text && /\[\d+:\d+/.test(text)) store({ source: "local", synced: text, plain: "" });
+      if (text && /\[\d+:\d+/.test(text)) store({ source: "local", url: url, synced: text, plain: "", offset: offset });
       else if (miss && Date.now() - (miss.at ?? 0) < 7 * 86400000) use(miss);
       else ask(g);
     });
