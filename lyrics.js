@@ -111,6 +111,14 @@ function rows(words, max, width) {
   return out;
 }
 
+// Sound effect: one cava frame (0..1) to the glow's strength (0..1). Real music keeps the bass in a narrow
+// band, so it is stretched between its recent low and high; it jumps up on a hit and falls back slowly.
+function beat(s, x) {
+  const lo = Math.min(x, (s?.lo ?? x) + 0.004), hi = Math.max(x, (s?.hi ?? x) - 0.004);
+  const y = Math.pow(Math.max(0, x - lo) / Math.max(0.12, hi - lo), 1.5);
+  return { lo: lo, hi: hi, v: Math.max(y, (s?.v ?? 0) * 0.82) };
+}
+
 // A player that reports no position: still 0 more than 6 s into the track, and never above 0.
 function silent(position, seen, since, now) {
   return position === 0 && !seen && since > 0 && now - since > 6000;
