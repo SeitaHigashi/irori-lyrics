@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import Quickshell.Io
-import "lyrics.js" as Lyrics
 import Quickshell.Widgets
 
 // The lyrics in irori's bottom island (a `sheet` part): artwork and track on the left, big lines on the right with
@@ -16,14 +15,12 @@ Item {
   readonly property bool full: api.sheetSize === "full"
   readonly property var player: st?.player ?? null
 
-  // Sound effect (full size only): on every bass hit the artwork bounces and sends out a ring of light that grows past
-  // the screen. cava runs only while it shows: 4 mono bars up to 200 Hz of the system output.
+  // Sound effect (full size only): light around the artwork that swells with the bass.
+  // cava runs only while it shows: 4 mono bars up to 200 Hz of the system output.
   readonly property bool fx: api.settings.soundEffect ?? false
   readonly property bool wantFx: full && fx && !api.lowBattery && (st?.playing ?? false)
-  property var beat: null
-  property real hit: 0       // 0..1
-  property var rings: []     // age of each ring in cava frames; 48 (1.6 s) to grow out
-  onWantFxChanged: if (!wantFx) { beat = null; hit = 0; rings = []; }
+  property real bass: 0
+  onWantFxChanged: if (!wantFx) bass = 0
   Process {
     running: root.wantFx
     command: ["sh", "-c", `exec cava -p /dev/stdin <<EOF
@@ -45,11 +42,9 @@ EOF`]
       onRead: line => {
         const v = line.split(";").filter(x => x !== "").map(Number);
         if (!v.length || !root.wantFx) return;
-        root.beat = Lyrics.hit(root.beat, v.map(x => x / 100));
-        // In steps of 1/32: a steady signal stops repainting.
-        root.hit = Math.round(root.beat.v * 32) / 32;
-        if (root.rings.length || root.beat.ring)
-          root.rings = (root.beat.ring ? [0] : []).concat(root.rings.map(a => a + 1).filter(a => a < 48));
+        const x = Math.min(1, v.reduce((a, b) => a + b, 0) / v.length / 100 * 1.3);
+        // Smoothed, in steps of 1/32: a steady signal stops repainting.
+        root.bass = Math.round((root.bass + (x - root.bass) * 0.5) * 32) / 32;
       }
     }
   }
@@ -70,52 +65,30 @@ EOF`]
       width: root.full ? Math.min(360, root.width * 0.225, root.height * 0.5) : Math.min(220, root.width * 0.2, root.height * 0.45)
       spacing: 12
       Item {
-        id: cover
         width: side.width; height: width
-        // Rings start at the artwork's edge; the lyrics and the track text are drawn over them.
-        Repeater {
-          model: 8
-          Rectangle {
-            required property int index
-            readonly property real p: (root.rings[index] ?? 0) / 48
-            readonly property real half: cover.width / 2 + 10 + p * root.width * 0.85
-            visible: index < root.rings.length
-            anchors.centerIn: parent
-            width: half * 2; height: width
-            radius: 18 + half / 2
-            color: "transparent"
-            border.width: 14 + 90 * (1 - p)
-            border.color: Qt.alpha(root.t.accent, 0.5 * Math.pow(1 - p, 1.4))
-          }
-        }
-        Item {
+        RectangularShadow {
           anchors.fill: parent
-          scale: 1 + 0.14 * root.hit
-          transformOrigin: Item.Bottom   // grows upwards, clear of the track text
-          RectangularShadow {
-            anchors.fill: parent
-            visible: root.wantFx
-            radius: 14
-            blur: 40 + 180 * root.hit
-            spread: 8 + 72 * root.hit
-            color: Qt.alpha(root.t.accent, 0.35 + 0.55 * root.hit)
-          }
-          ClippingRectangle {
-            anchors.fill: parent
-            radius: 14
-            color: root.t.accent
-            Text { anchors.centerIn: parent; visible: art.status !== Image.Ready; text: String.fromCodePoint(0xF075A)   // music
-              font.family: root.t.mono; font.pixelSize: root.t.iconHero; color: root.t.onAccent }
-            Image {
-              id: art
-              anchors.fill: parent
-              source: root.player?.trackArtUrl ?? ""
-              fillMode: Image.PreserveAspectCrop
-              asynchronous: true
-              sourceSize: Qt.size(720, 720)
-            }
-          }
+          visible: root.wantFx
+          radius: 14
+          blur: 30 + 110 * root.bass
+          spread: 4 + 44 * root.bass
+          color: Qt.alpha(root.t.accent, 0.25 + 0.4 * root.bass)
         }
+      ClippingRectangle {
+        anchors.fill: parent
+        radius: 14
+        color: root.t.accent
+        Text { anchors.centerIn: parent; visible: art.status !== Image.Ready; text: String.fromCodePoint(0xF075A)   // music
+          font.family: root.t.mono; font.pixelSize: root.t.iconHero; color: root.t.onAccent }
+        Image {
+          id: art
+          anchors.fill: parent
+          source: root.player?.trackArtUrl ?? ""
+          fillMode: Image.PreserveAspectCrop
+          asynchronous: true
+          sourceSize: Qt.size(720, 720)
+        }
+      }
       }
       Column {
         width: side.width
