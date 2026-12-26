@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
+import Quickshell.Io
 import Quickshell.Widgets
 
 // The lyrics in irori's bottom island (a `sheet` part): artwork and track on the left, big lines on the right with
@@ -15,19 +16,40 @@ Item {
   readonly property var player: st?.player ?? null
 
   // Sound effect (full size only): light around the artwork that swells with the bass.
-  readonly property bool canFx: api.levels !== undefined   // irori too old: no button
+  // cava runs only while it shows: 4 mono bars up to 200 Hz of the system output.
   readonly property bool fx: api.settings.soundEffect ?? false
-  readonly property bool wantFx: canFx && full && fx && !api.lowBattery && (st?.playing ?? false)
-  onWantFxChanged: if (canFx) api.wantLevels = wantFx
-  readonly property real bass: {
-    const v = wantFx ? (api.levels ?? []).slice(0, 4) : [];
-    return v.length ? Math.min(1, v.reduce((a, x) => a + x, 0) / v.length * 1.3) : 0;
+  readonly property bool wantFx: full && fx && !api.lowBattery && (st?.playing ?? false)
+  property real bass: 0
+  onWantFxChanged: if (!wantFx) bass = 0
+  Process {
+    running: root.wantFx
+    command: ["sh", "-c", `exec cava -p /dev/stdin <<EOF
+[general]
+bars = 4
+framerate = 30
+higher_cutoff_freq = 200
+[input]
+method = pipewire
+source = auto
+[output]
+method = raw
+channels = mono
+raw_target = /dev/stdout
+data_format = ascii
+ascii_max_range = 100
+EOF`]
+    stdout: SplitParser {
+      onRead: line => {
+        const v = line.split(";").filter(x => x !== "").map(Number);
+        if (!v.length || !root.wantFx) return;
+        const x = Math.min(1, v.reduce((a, b) => a + b, 0) / v.length / 100 * 1.3);
+        // Smoothed, in steps of 1/32: a steady signal stops repainting.
+        root.bass = Math.round((root.bass + (x - root.bass) * 0.5) * 32) / 32;
+      }
+    }
   }
 
-  Component.onCompleted: {
-    if (canFx) api.wantLevels = wantFx;
-    if (st) st.stages++;
-  }
+  Component.onCompleted: if (st) st.stages++
   Component.onDestruction: if (st) st.stages--
 
   Row {
@@ -82,7 +104,7 @@ Item {
         visible: !!root.player
         Transport { api: root.api; big: true; anchors.centerIn: parent }
         Rectangle {   // Sound effect on / off
-          visible: root.canFx && root.full
+          visible: root.full
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
           width: 40; height: 40; radius: 8
