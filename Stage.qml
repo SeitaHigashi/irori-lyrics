@@ -56,26 +56,26 @@ EOF`]
 
   // One gradient per edge; the top one reaches over the sheet's 40px header.
   component Edge: Rectangle {
-    property bool side: false
+    property bool tall: false   // left / right
     property bool far: false   // right / bottom
     readonly property real depth: 90 + 280 * root.hit
     readonly property color lit: Qt.alpha(root.t.accent, 0.15 + 0.5 * root.hit)
     readonly property color clear: Qt.alpha(root.t.accent, 0)
     visible: root.wantFx
-    width: side ? depth : root.width
-    height: side ? root.height + 40 : depth
-    x: side && far ? root.width - width : 0
-    y: !side && far ? root.height - height : -40
+    width: tall ? depth : root.width
+    height: tall ? root.height + 40 : depth
+    x: tall && far ? root.width - width : 0
+    y: !tall && far ? root.height - height : -40
     gradient: Gradient {
-      orientation: side ? Gradient.Horizontal : Gradient.Vertical
+      orientation: tall ? Gradient.Horizontal : Gradient.Vertical
       GradientStop { position: 0; color: far ? clear : lit }
       GradientStop { position: 1; color: far ? lit : clear }
     }
   }
   Edge {}
   Edge { far: true }
-  Edge { side: true }
-  Edge { side: true; far: true }
+  Edge { tall: true }
+  Edge { tall: true; far: true }
 
   Row {
     anchors.fill: parent
