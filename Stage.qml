@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import Quickshell.Io
+import "lyrics.js" as Lyrics
 import Quickshell.Widgets
 
 // The lyrics in irori's bottom island (a `sheet` part): artwork and track on the left, big lines on the right with
@@ -15,12 +16,13 @@ Item {
   readonly property bool full: api.sheetSize === "full"
   readonly property var player: st?.player ?? null
 
-  // Sound effect (full size only): light around the artwork that swells with the bass.
-  // cava runs only while it shows: 4 mono bars up to 200 Hz of the system output.
+  // Sound effect (full size only): colour from the screen's edges and light around the artwork, which grows with it,
+  // on every bass hit. cava runs only while it shows: 4 mono bars up to 200 Hz of the system output.
   readonly property bool fx: api.settings.soundEffect ?? false
   readonly property bool wantFx: full && fx && !api.lowBattery && (st?.playing ?? false)
-  property real bass: 0
-  onWantFxChanged: if (!wantFx) bass = 0
+  property var beat: null
+  property real hit: 0   // 0..1
+  onWantFxChanged: if (!wantFx) { beat = null; hit = 0; }
   Process {
     running: root.wantFx
     command: ["sh", "-c", `exec cava -p /dev/stdin <<EOF
@@ -42,15 +44,38 @@ EOF`]
       onRead: line => {
         const v = line.split(";").filter(x => x !== "").map(Number);
         if (!v.length || !root.wantFx) return;
-        const x = Math.min(1, v.reduce((a, b) => a + b, 0) / v.length / 100 * 1.3);
-        // Smoothed, in steps of 1/32: a steady signal stops repainting.
-        root.bass = Math.round((root.bass + (x - root.bass) * 0.5) * 32) / 32;
+        root.beat = Lyrics.beat(root.beat, v.reduce((a, b) => a + b, 0) / v.length / 100);
+        // In steps of 1/32: a steady signal stops repainting.
+        root.hit = Math.round(root.beat.v * 32) / 32;
       }
     }
   }
 
   Component.onCompleted: if (st) st.stages++
   Component.onDestruction: if (st) st.stages--
+
+  // One gradient per edge; the top one reaches over the sheet's 40px header.
+  component Edge: Rectangle {
+    property bool side: false
+    property bool far: false   // right / bottom
+    readonly property real depth: 90 + 280 * root.hit
+    readonly property color lit: Qt.alpha(root.t.accent, 0.15 + 0.5 * root.hit)
+    readonly property color clear: Qt.alpha(root.t.accent, 0)
+    visible: root.wantFx
+    width: side ? depth : root.width
+    height: side ? root.height + 40 : depth
+    x: side && far ? root.width - width : 0
+    y: !side && far ? root.height - height : -40
+    gradient: Gradient {
+      orientation: side ? Gradient.Horizontal : Gradient.Vertical
+      GradientStop { position: 0; color: far ? clear : lit }
+      GradientStop { position: 1; color: far ? lit : clear }
+    }
+  }
+  Edge {}
+  Edge { far: true }
+  Edge { side: true }
+  Edge { side: true; far: true }
 
   Row {
     anchors.fill: parent
@@ -66,13 +91,14 @@ EOF`]
       spacing: 12
       Item {
         width: side.width; height: width
+        scale: 1 + 0.06 * root.hit
         RectangularShadow {
           anchors.fill: parent
           visible: root.wantFx
           radius: 14
-          blur: 30 + 110 * root.bass
-          spread: 4 + 44 * root.bass
-          color: Qt.alpha(root.t.accent, 0.25 + 0.4 * root.bass)
+          blur: 40 + 180 * root.hit
+          spread: 8 + 72 * root.hit
+          color: Qt.alpha(root.t.accent, 0.35 + 0.55 * root.hit)
         }
       ClippingRectangle {
         anchors.fill: parent

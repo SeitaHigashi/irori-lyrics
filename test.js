@@ -1,7 +1,7 @@
 // node test.js
 const assert = require("assert");
 const src = require("fs").readFileSync(__dirname + "/lyrics.js", "utf8").replace(".pragma library", "");
-const L = new Function(src + "; return { lrc, lyricsfile, sung, rows, silent };")();
+const L = new Function(src + "; return { lrc, lyricsfile, sung, rows, silent, beat };")();
 
 const yaml = `version: '1.0'
 metadata:
@@ -53,4 +53,9 @@ assert.strictEqual(L.silent(0, false, 1000, 8000), true);
 assert.strictEqual(L.silent(0, false, 1000, 5000), false);
 assert.strictEqual(L.silent(0, true, 1000, 8000), false);
 assert.strictEqual(L.silent(3, false, 1000, 8000), false);
+// beat: silence stays dark, a narrow band (0.25..0.4, as real music) swings most of the range
+assert.strictEqual(L.beat(null, 0).v, 0);
+let st = null, seen = [];
+for (let i = 0; i < 90; i++) { st = L.beat(st, i % 15 < 2 ? 0.4 : 0.25); seen.push(st.v); }
+assert.ok(Math.max(...seen.slice(30)) > 0.9 && Math.min(...seen.slice(30)) < 0.2);
 console.log("ok");
