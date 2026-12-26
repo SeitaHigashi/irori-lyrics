@@ -95,7 +95,7 @@ Item {
       width: parent.width
       horizontalAlignment: Text.AlignHCenter
       wrapMode: Text.Wrap
-      text: root.shownCur
+      textFormat: Text.PlainText; text: root.shownCur
       font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.DemiBold
       color: root.t.accent
     }
@@ -108,7 +108,7 @@ Item {
       width: parent.width
       horizontalAlignment: Text.AlignHCenter
       wrapMode: Text.Wrap
-      text: root.shownNext
+      textFormat: Text.PlainText; text: root.shownNext
       font.family: root.t.font; font.pixelSize: root.t.textMd
       color: root.t.fgDim
     }
@@ -131,7 +131,7 @@ Item {
       anchors.verticalCenter: parent.verticalCenter
       width: root.titleRoom
       elide: Text.ElideRight
-      text: root.st?.title ?? ""
+      textFormat: Text.PlainText; text: root.st?.title ?? ""
       font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.Medium; color: root.t.fg
     }
     Text {
@@ -139,7 +139,7 @@ Item {
       anchors.verticalCenter: parent.verticalCenter
       width: root.artistRoom
       elide: Text.ElideRight
-      text: root.st?.artist ?? ""
+      textFormat: Text.PlainText; text: root.st?.artist ?? ""
       font.family: root.t.font; font.pixelSize: root.t.textLg; color: root.t.fgDim
     }
     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 14; color: root.t.outline }
@@ -154,7 +154,7 @@ Item {
         visible: !root.shownWords
         width: parent.width
         wrapMode: Text.Wrap
-        text: root.shownCur
+        textFormat: Text.PlainText; text: root.shownCur
         font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.DemiBold
         color: root.t.accent
       }
@@ -177,7 +177,7 @@ Item {
       width: parent.width
       horizontalAlignment: Text.AlignHCenter
       wrapMode: Text.Wrap
-      text: root.shownCur
+      textFormat: Text.PlainText; text: root.shownCur
       font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.DemiBold
       color: root.t.accent
     }

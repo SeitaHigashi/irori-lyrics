@@ -29,6 +29,7 @@ Column {
     MouseArea { id: hover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ib.clicked() }
   }
   component Small: Text {
+    textFormat: Text.PlainText
     width: parent.width
     wrapMode: Text.Wrap
     font.family: root.t.font
@@ -45,13 +46,13 @@ Column {
       width: parent.width - 40
       Text {
         width: parent.width; elide: Text.ElideRight
-        text: root.st?.title || "Lyrics"
+        textFormat: Text.PlainText; text: root.st?.title || "Lyrics"
         font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.DemiBold; color: root.t.fg
       }
       Text {
         visible: !!root.st?.artist
         width: parent.width; elide: Text.ElideRight
-        text: root.st?.artist ?? ""
+        textFormat: Text.PlainText; text: root.st?.artist ?? ""
         font.family: root.t.font; font.pixelSize: root.t.textSm; color: root.t.fgDim
       }
     }
@@ -152,7 +153,7 @@ Column {
           width: parent.width - 32
           horizontalAlignment: Text.AlignHCenter
           wrapMode: Text.Wrap
-          text: list.synced ? line.modelData.text : line.modelData
+          textFormat: Text.PlainText; text: list.synced ? line.modelData.text : line.modelData
           font.family: root.t.font
           font.pixelSize: line.cur ? root.t.textXl : root.t.textLg
           font.weight: line.cur ? Font.DemiBold : Font.Normal
