@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Effects
 import Quickshell.Widgets
 
 // The lyrics in irori's bottom island (a `sheet` part): artwork and track on the left, big lines on the right with
@@ -13,7 +14,20 @@ Item {
   readonly property bool full: api.sheetSize === "full"
   readonly property var player: st?.player ?? null
 
-  Component.onCompleted: if (st) st.stages++
+  // Sound effect (full size only): light around the artwork that swells with the bass.
+  readonly property bool canFx: api.levels !== undefined   // irori too old: no button
+  readonly property bool fx: api.settings.soundEffect ?? false
+  readonly property bool wantFx: canFx && full && fx && !api.lowBattery && (st?.playing ?? false)
+  onWantFxChanged: if (canFx) api.wantLevels = wantFx
+  readonly property real bass: {
+    const v = wantFx ? (api.levels ?? []).slice(0, 6) : [];
+    return v.length ? Math.min(1, v.reduce((a, x) => a + x, 0) / v.length * 1.3) : 0;
+  }
+
+  Component.onCompleted: {
+    if (canFx) api.wantLevels = wantFx;
+    if (st) st.stages++;
+  }
   Component.onDestruction: if (st) st.stages--
 
   Row {
@@ -28,8 +42,19 @@ Item {
       anchors.verticalCenter: parent.verticalCenter
       width: root.full ? Math.min(360, root.width * 0.225, root.height * 0.5) : Math.min(220, root.width * 0.2, root.height * 0.45)
       spacing: 12
+      Item {
+        width: side.width; height: width
+        RectangularShadow {
+          anchors.fill: parent
+          visible: root.wantFx
+          radius: 14
+          blur: 30 + 110 * root.bass
+          spread: 4 + 44 * root.bass
+          color: Qt.alpha(root.t.accent, 0.25 + 0.4 * root.bass)
+        }
       ClippingRectangle {
-        width: side.width; height: width; radius: 14
+        anchors.fill: parent
+        radius: 14
         color: root.t.accent
         Text { anchors.centerIn: parent; visible: art.status !== Image.Ready; text: String.fromCodePoint(0xF075A)   // music
           font.family: root.t.mono; font.pixelSize: root.t.iconHero; color: root.t.onAccent }
@@ -42,6 +67,7 @@ Item {
           sourceSize: Qt.size(720, 720)
         }
       }
+      }
       Column {
         width: side.width
         spacing: 2
@@ -51,7 +77,26 @@ Item {
           font.family: root.t.font; font.pixelSize: root.t.textLg; color: root.t.fgDim }
       }
       SeekBar { api: root.api; width: side.width }
-      Transport { visible: !!root.player; api: root.api; big: true; anchors.horizontalCenter: parent.horizontalCenter }
+      Item {
+        width: side.width; height: 44
+        visible: !!root.player
+        Transport { api: root.api; big: true; anchors.centerIn: parent }
+        Rectangle {   // Sound effect on / off
+          visible: root.canFx && root.full
+          anchors.right: parent.right
+          anchors.verticalCenter: parent.verticalCenter
+          width: 40; height: 40; radius: 8
+          color: root.fx ? root.t.accent : fxHover.containsMouse && fxHover.enabled ? root.t.ink(0.07) : "transparent"
+          opacity: root.api.lowBattery ? 0.35 : 1
+          Text {
+            anchors.centerIn: parent
+            text: String.fromCodePoint(0xF147D)   // waveform
+            font.family: root.t.mono; font.pixelSize: root.t.iconXl
+            color: root.fx ? root.t.onAccent : root.t.fg
+          }
+          MouseArea { id: fxHover; anchors.fill: parent; hoverEnabled: true; enabled: !root.api.lowBattery; cursorShape: Qt.PointingHandCursor; onClicked: root.api.set("soundEffect", !root.fx) }
+        }
+      }
     }
 
     Item {

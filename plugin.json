@@ -8,6 +8,7 @@
     {"type": "choice", "key": "strip", "label": "Strip", "hint": "What the strip shows", "options": ["2 lines", "1 line", "Track + line", "Lyric only"], "default": "2 lines"},
     {"type": "number", "key": "lead", "label": "Show early", "hint": "Every track, on top of its own offset", "min": 0, "max": 3, "step": 0.1, "unit": "s", "default": 0},
     {"type": "switch", "key": "wordByWord", "label": "Word by word", "hint": "When the lyrics have word times. Off uses less power", "default": true},
+    {"type": "switch", "key": "soundEffect", "label": "Sound effect", "hint": "Full-screen bottom island only. Uses more power", "default": false},
     {"type": "switch", "key": "localFirst", "label": "Local .lrc first", "hint": "A .lrc file beside the playing file", "default": true},
     {"type": "switch", "key": "online", "label": "Online lookup (LRCLIB)", "hint": "Once per track, then cached", "default": true}
   ],
