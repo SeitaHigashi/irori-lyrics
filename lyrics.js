@@ -111,12 +111,21 @@ function rows(words, max, width) {
   return out;
 }
 
-// Sound effect: one cava frame (0..1) to the glow's strength (0..1). Real music keeps the bass in a narrow
-// band, so it is stretched between its recent low and high; it jumps up on a hit and falls back slowly.
-function beat(s, x) {
-  const lo = Math.min(x, (s?.lo ?? x) + 0.004), hi = Math.max(x, (s?.hi ?? x) - 0.004);
-  const y = Math.pow(Math.max(0, x - lo) / Math.max(0.12, hi - lo), 1.5);
-  return { lo: lo, hi: hi, v: Math.max(y, (s?.v ?? 0) * 0.82) };
+// Bass hits from cava's bars (0..1 each). Reacts to a bar rising above its recent average, not to its level, so a
+// held bass note doesn't stay lit. v: 0..1, jumps on a hit and falls back; ring: a new hit just started
+// (one per hit, however many frames it takes to rise; armed again once v falls).
+function hit(s, bars) {
+  const top = Math.max(0.2, (s?.top ?? 0) * 0.999, ...bars);
+  const avg = [], peak = [];
+  let v = (s?.v ?? 0) * 0.68;
+  bars.forEach((x, i) => {
+    const a = s?.avg[i] ?? x, rise = Math.max(0, x - a);
+    avg[i] = a + (x - a) * 0.35;
+    peak[i] = Math.max(rise, (s?.peak[i] ?? 0) * 0.995, 0.12 * top);
+    v = Math.max(v, Math.min(1, rise / peak[i]) * Math.sqrt(x / top));   // sqrt: a quieter bar still counts
+  });
+  const armed = s?.armed ?? true, ring = armed && v > 0.25;
+  return { top: top, avg: avg, peak: peak, v: v, ring: ring, armed: !ring && (armed || v <= 0.2) };
 }
 
 // A player that reports no position: still 0 more than 6 s into the track, and never above 0.
