@@ -20,7 +20,7 @@ Item {
   readonly property bool wantFx: canFx && full && fx && !api.lowBattery && (st?.playing ?? false)
   onWantFxChanged: if (canFx) api.wantLevels = wantFx
   readonly property real bass: {
-    const v = wantFx ? (api.levels ?? []).slice(0, 6) : [];
+    const v = wantFx ? (api.levels ?? []).slice(0, 4) : [];
     return v.length ? Math.min(1, v.reduce((a, x) => a + x, 0) / v.length * 1.3) : 0;
   }
 
