@@ -91,6 +91,7 @@ EOF`]
         Item {
           anchors.fill: parent
           scale: 1 + 0.14 * root.hit
+          transformOrigin: Item.Bottom   // grows upwards, clear of the track text
           RectangularShadow {
             anchors.fill: parent
             visible: root.wantFx

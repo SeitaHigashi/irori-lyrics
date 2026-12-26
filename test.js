@@ -64,4 +64,11 @@ for (let i = 0; i < 300; i++) {
 }
 assert.strictEqual(rings, 16);
 assert.ok(held < 0.1);
+// a hit that rises over several frames still rings once
+st = null; rings = 0;
+for (let i = 0; i < 120; i++) {
+  st = L.hit(st, [[0.2, 0.33, 0.46, 0.6, 0.4][i % 20] ?? 0.1, 0.1, 0.1, 0]);
+  if (i >= 40 && st.ring) rings++;
+}
+assert.strictEqual(rings, 4);
 console.log("ok");
