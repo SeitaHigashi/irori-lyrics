@@ -17,8 +17,8 @@ follows the playback position. It reads the track and position over MPRIS, so it
   lyrics that run early or late (kept per track).
 - **Bottom island:** the expand button above the panel moves the lyrics to irori's bottom island, over the whole
   screen or half of it: artwork, track, seek bar and playback buttons on the left, the current line large in the middle. Click a line to seek;
-  × or Esc closes it. At full size the button right of the playback buttons turns on *Sound effect*: on every bass hit of
-  whatever the computer plays, the artwork bounces and a ring of light grows from it past the screen (needs `cava`). Keybind: `qs ipc call sheet toggle lyrics/Stage`.
+  × or Esc closes it. At full size the button right of the playback buttons turns on *Sound effect*: light around
+  the artwork that swells with the bass of whatever the computer plays (needs `cava`). Keybind: `qs ipc call sheet toggle lyrics/Stage`.
 - **Island button:** a small lyrics icon in the center island while the track has lyrics; it opens the panel.
 - **Settings** (the panel's gear opens its page in irori Settings, also under Settings › Plugins; irori 0.20 or later): *Auto show* (While playing / On track change / Off), *Strip*, *Local .lrc first*,
   *Online lookup (LRCLIB)*, *Word by word*, *Sound effect* (off), *Show early* (0.0–3.0 s: every track is shown that much ahead, on top of
@@ -55,7 +55,7 @@ lyrics were found. Unsynced lyrics have no current line.
 Nothing runs while the strip and the panel are hidden. While they show, one single-shot timer wakes at the
 start of the next word (or line) and re-reads the player's position, so there is no polling and the lines can't drift. The
 bottom island also moves its clock once a second, only while it is open and the track plays.
-*Sound effect* runs its own cava (30 fps) and redraws the whole screen, only at full size while the track plays.
+*Sound effect* runs its own cava (30 fps) and redraws the glow, only at full size while the track plays.
 In irori's low battery mode the strip doesn't open on its own, lines light up whole, line changes aren't animated, and nothing is
 fetched online (the cache still works). The strip never shows over a fullscreen window.
 

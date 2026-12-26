@@ -1,7 +1,7 @@
 // node test.js
 const assert = require("assert");
 const src = require("fs").readFileSync(__dirname + "/lyrics.js", "utf8").replace(".pragma library", "");
-const L = new Function(src + "; return { lrc, lyricsfile, sung, rows, silent, hit };")();
+const L = new Function(src + "; return { lrc, lyricsfile, sung, rows, silent };")();
 
 const yaml = `version: '1.0'
 metadata:
@@ -53,22 +53,4 @@ assert.strictEqual(L.silent(0, false, 1000, 8000), true);
 assert.strictEqual(L.silent(0, false, 1000, 5000), false);
 assert.strictEqual(L.silent(0, true, 1000, 8000), false);
 assert.strictEqual(L.silent(3, false, 1000, 8000), false);
-// hit: silence stays dark, a held note doesn't stay lit, each kick over it rings once
-assert.strictEqual(L.hit(null, [0, 0, 0, 0]).v, 0);
-let st = null, rings = 0, held = 0;
-for (let i = 0; i < 300; i++) {
-  st = L.hit(st, [i % 15 < 2 ? 0.9 : 0.1, 0.6, 0.1, 0]);
-  if (i < 60) continue;
-  if (st.ring) rings++;
-  if (i % 15 === 12) held = Math.max(held, st.v);
-}
-assert.strictEqual(rings, 16);
-assert.ok(held < 0.1);
-// a hit that rises over several frames still rings once
-st = null; rings = 0;
-for (let i = 0; i < 120; i++) {
-  st = L.hit(st, [[0.2, 0.33, 0.46, 0.6, 0.4][i % 20] ?? 0.1, 0.1, 0.1, 0]);
-  if (i >= 40 && st.ring) rings++;
-}
-assert.strictEqual(rings, 4);
 console.log("ok");
