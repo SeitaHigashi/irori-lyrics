@@ -157,7 +157,7 @@ Column {
           font.family: root.t.font
           font.pixelSize: line.cur ? root.t.textXl : root.t.textLg
           font.weight: line.cur ? Font.DemiBold : Font.Normal
-          color: line.cur ? root.t.accent : !list.synced ? root.t.fg : root.ink(line.past ? 0.35 : 0.6)
+          color: line.cur ? (root.st.at.waiting ? root.t.fgDim : root.t.accent) : !list.synced ? root.t.fg : root.ink(line.past ? 0.35 : 0.6)
           Behavior on font.pixelSize { enabled: !root.api.reduceMotion; NumberAnimation { duration: root.t.animMs } }
         }
         MouseArea {

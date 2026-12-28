@@ -46,7 +46,7 @@ QtObject {
   property real offset: 0          // seconds added to the position (per track, kept in the cache)
   property bool noPosition: false  // the player plays but never reports a position
   property int index: -1           // current line (synced)
-  property var at: ({ line: -1, words: 0 })   // the current line and how many of its words are sung
+  property var at: ({ line: -1, words: 0, waiting: false })   // the current line, how many of its words are sung, and whether it has yet to start
   // Low battery mode goes back to whole lines.
   readonly property bool words: wordByWord && !api.lowBattery
   readonly property bool hasWords: lines.some(l => !!l.words)
@@ -97,7 +97,7 @@ QtObject {
   function cachePath() { return cacheDir + "/" + key() + ".json"; }
 
   function reset() {
-    lines = []; plain = []; index = -1; at = { line: -1, words: 0 }; offset = 0; noPosition = false; source = "";
+    lines = []; plain = []; index = -1; at = { line: -1, words: 0, waiting: false }; offset = 0; noPosition = false; source = "";
     seen = false; playSince = playing ? Date.now() : 0;   // the 6 s below count per track, not per play
     lineTimer.stop();
   }
@@ -211,7 +211,7 @@ QtObject {
     source = c.source;
     offset = c.offset ?? 0;
     const timed = Lyrics.lyricsfile(c.words);
-    lines = timed.length ? timed : Lyrics.lrc(c.synced ?? "");
+    lines = Lyrics.breaks(timed.length ? timed : Lyrics.lrc(c.synced ?? ""));
     plain = lines.length ? [] : String(c.plain ?? "").split("\n");
     status = lines.length || plain.join("").trim() ? "ok" : "none";
     resync();
@@ -235,11 +235,13 @@ QtObject {
     if (player.position > 0) seen = true;
     if (playing && length > 0 && Lyrics.silent(player.position, seen, playSince, Date.now())) noPosition = true;
     let i = -1;
-    for (let k = 0; k < lines.length && lines[k].t <= pos; k++) i = k;
+    for (let k = 0; k < lines.length && lines[k].from <= pos; k++) i = k;
     const w = wordsAt(i), n = Lyrics.sung(w, pos);
-    at = { line: i, words: n };   // before index, so a new line never shows the last one's count
+    const waiting = i >= 0 && pos < lines[i].t;
+    at = { line: i, words: n, waiting };   // before index, so a new line never shows the last one's count
     index = i;
-    const next = Math.min(w && n < w.length ? w[n].t : Infinity, i + 1 < lines.length ? lines[i + 1].t : Infinity);
+    const next = Math.min(w && n < w.length ? w[n].t : Infinity, waiting ? lines[i].t : Infinity,
+      i + 1 < lines.length ? lines[i + 1].from : Infinity);
     if (!playing || next === Infinity) return;
     const rate = player.rate > 0 ? player.rate : 1;
     lineTimer.interval = Math.max(30, Math.ceil((next - pos) / rate * 1000) + 20);

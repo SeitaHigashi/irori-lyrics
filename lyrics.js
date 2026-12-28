@@ -20,10 +20,13 @@ function lrc(text) {
     }
     const line = rest.replace(/<\d+:\d+(?:\.\d+)?>/g, "").trim() || "♪";
     const parts = rest.trim().split(/<(\d+):(\d+(?:\.\d+)?)>/);
+    // A tag with no text after it, at the end of the line: when the line is over.
+    const n = parts.length, end = n > 1 && !parts[n - 1] ? Math.max(0, sec(parts[n - 3], parts[n - 2]) - shift) : undefined;
     for (const t of tags) {
       const e = { t: Math.max(0, t - shift), text: line };
-      // Word tags are absolute times, so they only fit a line with a single time tag.
+      // Word and end tags are absolute times, so they only fit a line with a single time tag.
       if (parts.length > 1 && tags.length === 1) {
+        if (end !== undefined) e.end = end;
         const words = parts[0] ? [{ t: e.t, text: parts[0] }] : [];
         for (let k = 1; k + 2 < parts.length; k += 3)
           if (parts[k + 2]) words.push({ t: Math.max(0, sec(parts[k], parts[k + 1]) - shift), text: parts[k + 2] });
@@ -68,6 +71,7 @@ function lyricsfile(src) {
     const to = word ?? line;
     if (k === "text") to.text = scalar(v);
     else if (k === "start_ms") to.t = parseInt(v) / 1000;
+    else if (k === "end_ms") to.end = parseInt(v) / 1000;
   }
   let any = false;
   const out = [];
@@ -76,9 +80,39 @@ function lyricsfile(src) {
     const e = { t: l.t, text: String(l.text ?? "").trim() || "♪" };
     const ok = l.words.length && l.words.every(w => typeof w.text === "string" && isFinite(w.t));
     if (ok && l.words.map(w => w.text).join("").trim() === e.text) { e.words = l.words; any = true; }
+    const end = l.end ?? l.words[l.words.length - 1]?.end;
+    if (isFinite(end)) e.end = end;
     out.push(e);
   }
   return any ? sorted(out) : [];
+}
+
+// When each line becomes the current one (`from`, up to its own start `t`): as soon as the line before it is over,
+// or 2 s ahead after the intro or a break of 5 s or more, which show ♪. A shorter ♪ line is dropped. A line with
+// no known end stays until the next one starts; nothing is guessed.
+function breaks(lines) {
+  const out = [];
+  let over = 0;   // when the line before is over (undefined: unknown)
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i], next = lines[i + 1];
+    if (l.text === "♪") {
+      const start = over ?? l.t;
+      over = start;   // a short one: the next line takes over where the break began
+      if (next && next.t - start < 5) continue;
+      out.push({ t: start, from: start, text: "♪" });
+      over = next ? next.t - 2 : undefined;
+      continue;
+    }
+    let from = l.t;
+    if (over !== undefined && l.t - over < 5) from = Math.min(over, l.t);
+    else if (over !== undefined) {   // the intro (index -1 is ♪) or a long break with no ♪ line of its own
+      if (out.length) out.push({ t: over, from: over, text: "♪" });
+      from = l.t - 2;
+    }
+    out.push(Object.assign({}, l, { from }));
+    over = l.end;
+  }
+  return out;
 }
 
 // Words sung at `pos`: how many have started.
