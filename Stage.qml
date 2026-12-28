@@ -204,7 +204,7 @@ EOF`]
             font.family: root.t.font
             font.pixelSize: line.isCur ? (root.full ? root.t.textStage : root.t.textDisplay) : (root.full ? root.t.textHuge : root.t.textXl)
             font.weight: line.isCur ? Font.DemiBold : Font.Medium
-            color: line.isCur ? root.t.accent : !list.synced ? root.t.fg : root.t.ink(line.index < list.cur ? 0.55 : 0.75)
+            color: line.isCur ? (root.st.at.waiting ? root.t.fgDim : root.t.accent) : !list.synced ? root.t.fg : root.t.ink(line.index < list.cur ? 0.55 : 0.75)
           }
           MouseArea {
             anchors.fill: parent

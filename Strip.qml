@@ -58,6 +58,7 @@ Item {
   readonly property var shownWords: st?.wordsAt(shownLine) ?? null
   // Fading out, the old line stays fully sung.
   readonly property int shownSung: !st || st.at.line < shownLine ? 0 : st.at.line === shownLine ? st.at.words : (shownWords?.length ?? 0)
+  readonly property bool shownWaiting: !!st && st.at.line === shownLine && st.at.waiting   // shown before it starts: dim
   function show() { shownCur = st.current; shownNext = st.next; shownLine = st.index; }
   component Words: WordText {
     words: root.shownWords ?? []
@@ -97,7 +98,7 @@ Item {
       wrapMode: Text.Wrap
       textFormat: Text.PlainText; text: root.shownCur
       font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.DemiBold
-      color: root.t.accent
+      color: root.shownWaiting ? root.t.fgDim : root.t.accent
     }
     Words {
       visible: !!root.shownWords
@@ -156,7 +157,7 @@ Item {
         wrapMode: Text.Wrap
         textFormat: Text.PlainText; text: root.shownCur
         font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.DemiBold
-        color: root.t.accent
+        color: root.shownWaiting ? root.t.fgDim : root.t.accent
       }
       Words { id: inlineWords; visible: !!root.shownWords; width: parent.width; centered: false }
     }
@@ -179,7 +180,7 @@ Item {
       wrapMode: Text.Wrap
       textFormat: Text.PlainText; text: root.shownCur
       font.family: root.t.font; font.pixelSize: root.t.textLg; font.weight: Font.DemiBold
-      color: root.t.accent
+      color: root.shownWaiting ? root.t.fgDim : root.t.accent
     }
     Words { id: onlyWords; visible: !!root.shownWords; width: parent.width }
   }

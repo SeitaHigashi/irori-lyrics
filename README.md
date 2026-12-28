@@ -9,6 +9,9 @@ follows the playback position. It reads the track and position over MPRIS, so it
   few seconds after a pause. Click it to open the panel. The *Strip* setting picks its form: *2 lines*,
   *1 line*, *Track + line* (the island's own row becomes ♪ title, artist | current line) or *Lyric only*
   (the island's row becomes just the current line, centred). Lyrics are never cut with …: long lines wrap.
+- **When a line is over** the next one takes its place, dim until it is sung. The intro and breaks of 5 s or more
+  show ♪ until 2 s before. The end of a line comes from the lyrics (end times in word-synced lyrics, empty
+  timestamps in `.lrc`); without one the line stays until the next starts.
 - **Word by word:** when the lyrics have word times, the current line starts dim and each word lights up as it
   is sung, rising a little while it is. Lines without word times light up whole; times are never guessed.
 - **Panel:** every line, the current one kept a third from the top. Click a line to seek there; scrolling
