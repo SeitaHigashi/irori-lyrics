@@ -42,6 +42,9 @@ Row {
       enabled: root.player?.canSeek ?? false
       cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
       preventStealing: true
+      // irori's Tab ring: ← → seek 5 s, Enter / Space do nothing.
+      readonly property bool noClick: true
+      function step(d) { const to = Math.max(0, Math.min(root.length, root.position + 5 * d)); root.st.seekTo(to); root.position = to; return false; }
       function at(x) { return Math.max(0, Math.min(1, x / width)) * root.length; }
       onPressed: mouse => root.dragAt = at(mouse.x)
       onPositionChanged: mouse => { if (pressed) root.dragAt = at(mouse.x); }

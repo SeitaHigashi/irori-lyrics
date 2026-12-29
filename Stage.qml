@@ -69,14 +69,14 @@ EOF`]
         RectangularShadow {
           anchors.fill: parent
           visible: root.wantFx
-          radius: 14
+          radius: root.t.radiusLg ?? 14
           blur: 30 + 110 * root.bass
           spread: 4 + 44 * root.bass
           color: Qt.alpha(root.t.accent, 0.25 + 0.4 * root.bass)
         }
       ClippingRectangle {
         anchors.fill: parent
-        radius: 14
+        radius: root.t.radiusLg ?? 14
         color: root.t.accent
         Text { anchors.centerIn: parent; visible: art.status !== Image.Ready; text: String.fromCodePoint(0xF075A)   // music
           font.family: root.t.mono; font.pixelSize: root.t.iconHero; color: root.t.onAccent }
@@ -107,8 +107,8 @@ EOF`]
           visible: root.full
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
-          width: 40; height: 40; radius: 8
-          color: root.fx ? root.t.accent : fxHover.containsMouse && fxHover.enabled ? root.t.ink(0.07) : "transparent"
+          width: 40; height: 40; radius: root.t.radiusSm ?? 8
+          color: root.fx ? root.t.accent : !root.api.feedback && fxHover.containsMouse && fxHover.enabled ? root.t.ink(0.07) : "transparent"
           opacity: root.api.lowBattery ? 0.35 : 1
           Text {
             anchors.centerIn: parent
@@ -116,7 +116,11 @@ EOF`]
             font.family: root.t.mono; font.pixelSize: root.t.iconXl
             color: root.fx ? root.t.onAccent : root.t.fg
           }
-          MouseArea { id: fxHover; anchors.fill: parent; hoverEnabled: true; enabled: !root.api.lowBattery; cursorShape: Qt.PointingHandCursor; onClicked: root.api.set("soundEffect", !root.fx) }
+          MouseArea {
+            id: fxHover
+            anchors.fill: parent; hoverEnabled: true; enabled: !root.api.lowBattery; cursorShape: Qt.PointingHandCursor; onClicked: root.api.set("soundEffect", !root.fx)
+            Component.onCompleted: if (root.api.feedback) root.api.feedback(fxHover, { tip: "Sound effect", accent: () => root.fx })
+          }
         }
       }
     }
@@ -172,6 +176,7 @@ EOF`]
           required property int index
           readonly property bool isCur: list.synced && index === list.cur
           readonly property var timed: isCur ? root.st.wordsAt(index) : null
+          readonly property int radius: root.t.radiusSm ?? 8   // of irori's hover layer
           width: list.width
           height: (wordLine.item?.implicitHeight ?? words.implicitHeight) + (root.full ? 28 : 16)
           opacity: !list.synced || !list.follow || Math.abs(index - Math.max(0, list.cur)) <= list.span ? 1 : 0
@@ -191,6 +196,7 @@ EOF`]
               centered: false
               rise: root.full ? 4 : 2
               animate: !root.api.reduceMotion
+              fade: root.t.motionFast ?? 120
             }
           }
           Text {
@@ -207,6 +213,8 @@ EOF`]
             color: line.isCur ? (root.st.at.waiting ? root.t.fgDim : root.t.accent) : !list.synced ? root.t.fg : root.t.ink(line.index < list.cur ? 0.55 : 0.75)
           }
           MouseArea {
+            id: lineHit
+            Component.onCompleted: if (root.api.feedback) root.api.feedback(lineHit)
             anchors.fill: parent
             enabled: list.synced && line.opacity > 0 && (root.player?.canSeek ?? false)
             cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor

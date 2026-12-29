@@ -14,11 +14,12 @@ Row {
     property int code
     property bool main: false
     property bool can: false
+    property var tip
     signal clicked()
     anchors.verticalCenter: parent.verticalCenter
     width: root.big ? (main ? 44 : 40) : (main ? 32 : 30)
-    height: width; radius: main ? width / 2 : 8
-    color: main ? root.t.accent : hover.containsMouse && can ? root.t.ink(0.07) : "transparent"
+    height: width; radius: main ? width / 2 : root.t.radiusSm ?? 8
+    color: main ? root.t.accent : !root.api.feedback && hover.containsMouse && can ? root.t.ink(0.07) : "transparent"
     opacity: can ? 1 : 0.35
     Text {
       anchors.centerIn: parent
@@ -26,10 +27,14 @@ Row {
       font.family: root.t.mono; font.pixelSize: root.big ? root.t.iconXl : root.t.iconLg
       color: b.main ? root.t.onAccent : root.t.fg
     }
-    MouseArea { id: hover; anchors.fill: parent; hoverEnabled: true; enabled: b.can; cursorShape: Qt.PointingHandCursor; onClicked: b.clicked() }
+    MouseArea {
+      id: hover
+      anchors.fill: parent; hoverEnabled: true; enabled: b.can; cursorShape: Qt.PointingHandCursor; onClicked: b.clicked()
+      Component.onCompleted: if (root.api.feedback) root.api.feedback(hover, { tip: b.tip, accent: b.main })
+    }
   }
 
-  Button { code: 0xF04AE; can: root.player?.canGoPrevious ?? false; onClicked: root.player.previous() }
-  Button { main: true; code: root.api.state?.playing ? 0xF03E4 : 0xF040A; can: root.player?.canTogglePlaying ?? false; onClicked: root.player.togglePlaying() }
-  Button { code: 0xF04AD; can: root.player?.canGoNext ?? false; onClicked: root.player.next() }
+  Button { tip: "Previous"; code: 0xF04AE; can: root.player?.canGoPrevious ?? false; onClicked: root.player.previous() }
+  Button { tip: "Play / Pause"; main: true; code: root.api.state?.playing ? 0xF03E4 : 0xF040A; can: root.player?.canTogglePlaying ?? false; onClicked: root.player.togglePlaying() }
+  Button { tip: "Next"; code: 0xF04AD; can: root.player?.canGoNext ?? false; onClicked: root.player.next() }
 }

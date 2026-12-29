@@ -18,15 +18,20 @@ Column {
     id: ib
     property string label
     property int code: 0
+    property string tip
     signal clicked()
-    width: 28; height: 26; radius: 7
-    color: hover.containsMouse ? root.ink(0.09) : root.ink(0.05)
+    width: 28; height: 26; radius: root.t.radiusSm ?? 7
+    color: !root.api.feedback && hover.containsMouse ? root.ink(0.09) : root.ink(0.05)
     Text {
       anchors.centerIn: parent
       text: ib.code ? String.fromCodePoint(ib.code) : ib.label
       font.family: root.t.mono; font.pixelSize: ib.code ? root.t.iconMd : root.t.textMd; color: root.t.fg
     }
-    MouseArea { id: hover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ib.clicked() }
+    MouseArea {
+      id: hover
+      anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ib.clicked()
+      Component.onCompleted: if (root.api.feedback) root.api.feedback(hover, { tip: ib.tip })
+    }
   }
   component Small: Text {
     textFormat: Text.PlainText
@@ -59,6 +64,7 @@ Column {
     IconButton {
       anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
       code: 0xF0493   // cog
+      tip: "Settings"
       onClicked: root.api.openSettings()
     }
   }
@@ -92,11 +98,15 @@ Column {
       Rectangle {
         visible: ["none", "error"].includes(root.st?.status ?? "")
         anchors.horizontalCenter: parent.horizontalCenter
-        width: again.implicitWidth + 24; height: 28; radius: 8
-        color: Qt.alpha(root.t.accent, againHover.containsMouse ? 0.2 : 0.12)
+        width: again.implicitWidth + 24; height: 28; radius: root.t.radiusSm ?? 8
+        color: Qt.alpha(root.t.accent, !root.api.feedback && againHover.containsMouse ? 0.2 : 0.12)
         Text { id: again; anchors.centerIn: parent; text: (root.st?.status === "error") ? "Retry" : "Search again"
           font.family: root.t.font; font.pixelSize: root.t.textMd; font.weight: Font.Medium; color: root.t.accent }
-        MouseArea { id: againHover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.st.retry() }
+        MouseArea {
+          id: againHover
+          anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.st.retry()
+          Component.onCompleted: if (root.api.feedback) root.api.feedback(againHover)
+        }
       }
     }
 
@@ -129,6 +139,7 @@ Column {
         readonly property bool cur: list.synced && index === root.st.index
         readonly property bool past: list.synced && index < root.st.index
         readonly property var timed: cur ? root.st.wordsAt(index) : null
+        readonly property int radius: root.t.radiusSm ?? 8   // of irori's hover layer
         width: list.width
         height: Math.max(30, (wordLine.item?.implicitHeight ?? words.implicitHeight) + 10)
         Loader {
@@ -144,6 +155,7 @@ Column {
             family: root.t.font
             pixelSize: root.t.textXl
             animate: !root.api.reduceMotion
+            fade: root.t.motionFast ?? 120
           }
         }
         Text {
@@ -161,6 +173,8 @@ Column {
           Behavior on font.pixelSize { enabled: !root.api.reduceMotion; NumberAnimation { duration: root.t.animMs } }
         }
         MouseArea {
+          id: lineHit
+          Component.onCompleted: if (root.api.feedback) root.api.feedback(lineHit)
           anchors.fill: parent
           enabled: list.synced && (root.st.player?.canSeek ?? false)
           cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -204,14 +218,14 @@ Column {
       visible: (root.st?.synced ?? false) && !root.st.noPosition
       anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: 3
       spacing: 4
-      IconButton { label: "−"; height: 22; onClicked: root.st.setOffset(root.st.offset - 0.5) }
+      IconButton { label: "−"; tip: "Lyrics 0.5 s earlier"; height: 22; onClicked: root.st.setOffset(root.st.offset - 0.5) }
       Text {
         width: 48; height: 22
         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
         text: { const o = root.st?.offset ?? 0; return (o > 0 ? "+" : o < 0 ? "−" : "±") + Math.abs(o).toFixed(1) + " s"; }
         font.family: root.t.mono; font.pixelSize: root.t.textSm; color: root.t.fg
       }
-      IconButton { label: "+"; height: 22; onClicked: root.st.setOffset(root.st.offset + 0.5) }
+      IconButton { label: "+"; tip: "Lyrics 0.5 s later"; height: 22; onClicked: root.st.setOffset(root.st.offset + 0.5) }
     }
   }
 }
