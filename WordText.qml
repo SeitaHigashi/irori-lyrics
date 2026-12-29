@@ -15,6 +15,7 @@ Item {
   property int weight: Font.DemiBold
   property bool centered: true
   property bool animate: true
+  property int fade: 120   // irori's motionFast
   property real rise: 2
 
   FontMetrics { id: fm; font.family: root.family; font.pixelSize: root.pixelSize; font.weight: root.weight }
@@ -42,10 +43,10 @@ Item {
             text: modelData.text
             font: fm.font
             color: modelData.i < root.sung ? root.color : root.dim
-            Behavior on color { enabled: root.animate; ColorAnimation { duration: 120 } }
+            Behavior on color { enabled: root.animate; ColorAnimation { duration: root.fade } }
             transform: Translate {
               y: root.animate && word.modelData.i === root.sung - 1 ? -root.rise : 0
-              Behavior on y { enabled: root.animate; NumberAnimation { duration: 120 } }
+              Behavior on y { enabled: root.animate; NumberAnimation { duration: root.fade } }
             }
           }
         }

@@ -68,6 +68,7 @@ Item {
     family: root.t.font
     pixelSize: root.t.textLg
     animate: !root.api.reduceMotion
+    fade: root.t.motionFast ?? 120
   }
   Connections {
     target: root.st
