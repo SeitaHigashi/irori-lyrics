@@ -16,7 +16,7 @@
     { "kind": "island", "island": "center", "name": "Lyrics", "source": "Widget.qml", "panel": "Panel" },
     { "kind": "panel", "island": "center", "name": "Panel", "source": "Panel.qml", "size": "1x4", "sheet": "Stage" },
     { "kind": "sheet", "name": "Stage", "source": "Stage.qml", "size": "full" },
-    { "kind": "panel", "island": "center", "name": "Strip", "source": "Strip.qml" }
+    { "kind": "panel", "island": "center", "name": "Strip", "source": "Strip.qml", "autoSize": true }
   ],
   "tools": [
     {
