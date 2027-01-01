@@ -27,7 +27,7 @@ follows the playback position. It reads the track and position over MPRIS, so it
   *Online lookup (LRCLIB)*, *Word by word*, *Sound effect* (off), *Show early* (0.0–3.0 s: every track is shown that much ahead, on top of
   its own offset).
 
-Needs irori 0.18 or later (the bottom island, `sheet` items); older versions reject the plugin.
+Needs irori 0.41 or later (panel sizes on the widget grid and the bottom island, `sheet` items); older versions reject the plugin.
 
 ## Where lyrics come from
 

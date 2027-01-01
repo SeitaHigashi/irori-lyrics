@@ -1,9 +1,10 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-// The lyrics panel under the center island: every line, the current one kept a third from the top.
-// A click on a line seeks there; scrolling by hand stops following for 4 s. Source and a ±0.5 s
-// offset at the bottom; the gear opens them in irori Settings. It exists only while open.
+// The lyrics panel under the center island (widget grid 1x4): every line, the current one kept a third from the
+// top. A click on a line seeks there; scrolling by hand stops following for 4 s. Source and a ±0.5 s offset at the
+// bottom; the gear opens them in irori Settings. It exists only while open. The host gives it the widget's width
+// and height, and the line list fills the space left between the header and the playback controls.
 Column {
   id: root
   required property var api
@@ -11,8 +12,16 @@ Column {
   readonly property var t: api.theme
   function ink(a) { return api?.theme?.ink ? api.theme.ink(a) : Qt.rgba(0, 0, 0, a); }
   readonly property color card: api?.theme?.card ?? "white"
-  width: 420
   spacing: 10
+  // Height of the other visible children plus the spacing before `skip`.
+  function restHeight(skip) {
+    let h = 0;
+    for (let i = 0; i < children.length; i++) {
+      const c = children[i];
+      if (c !== skip && c.visible && c.height > 0) h += c.height + spacing;
+    }
+    return h;
+  }
 
   component IconButton: Rectangle {
     id: ib
@@ -71,8 +80,9 @@ Column {
 
   // ---- Lyrics ----
   Item {
+    id: lyrics
     width: parent.width
-    height: 300
+    height: Math.max(0, root.height - root.restHeight(lyrics))
 
     // Status: loading, nothing found, couldn't ask, no track.
     Column {
