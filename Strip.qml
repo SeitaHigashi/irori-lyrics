@@ -1,15 +1,14 @@
 import QtQuick
-import QtQuick.Window
 
-// What State keeps open under the center island while synced lyrics play (api.hold). Settings › Strip:
-//   "2 lines": the current line in the accent colour and the next one dimmed, 360px wide.
-//   "1 line": the current line only, 360px wide.
+// What State keeps open under the center island while synced lyrics play (api.hold). Widget grid 1x1 (380×100):
+// the host gives it that box. Settings › Strip:
+//   "2 lines": the current line in the accent colour and the next one dimmed.
+//   "1 line": the current line only.
 //   "Track + line": no strip: this stands in for the island's own row (api.hold row) as one line of
 //     ♪ title, artist | current lyric.
 //   "Lyric only": also the island's row, holding only the current lyric, centred.
-// A lyric is never cut with …: a line that doesn't fit wraps. The width never changes from line to line
-// (Track + line: set once per track from its widest line, up to 60% of the screen; artist, then title
-// shrink with … first, the title down to 120px). A click opens the panel.
+// A lyric is never cut with …: a line that doesn't fit wraps. The panel's width is fixed by the host
+// (inline: artist, then title shrink with … first, the title down to 120px). A click opens the panel.
 Item {
   id: root
   required property var api
@@ -20,9 +19,9 @@ Item {
   readonly property bool lyricOnly: style === "Lyric only"
   readonly property bool flush: inline || lyricOnly   // PluginPanel: no padding, this is the row
 
-  // Track + line widths (px): the fixed parts, the widest lyric of the track, and the cap.
-  readonly property real cap: Math.max(360, Screen.width * 0.6)
+  // Track + line widths (px): the fixed parts, then the lyric, title and artist share the panel's width.
   readonly property int fixedW: 14 + 14 + 10 + 10 + 10 + 1 + 10 + 16   // pads, ♪, gaps, divider
+  readonly property real avail: Math.max(0, width - fixedW)
   property real lyricW: 0
   function measure() {
     let w = 0;
@@ -39,17 +38,9 @@ Item {
   // The title keeps at least 120px (all of it when shorter); the lyric gets what it needs of the rest
   // (wrapping past that), and what is left goes to the rest of the title, then the artist.
   readonly property real titleMin: Math.min(titleW, 120)
-  readonly property real lyricRoom: Math.max(120, Math.min(lyricW + 1, cap - fixedW - titleMin))
-  readonly property real titleRoom: Math.max(titleMin, Math.min(titleW, cap - fixedW - lyricRoom))
-  readonly property real artistRoom: Math.max(0, Math.min(artistW, cap - fixedW - lyricRoom - titleRoom))
-  readonly property real inlineW: Math.ceil(fixedW + lyricRoom + titleRoom + artistRoom)
-  // Lyric only: the widest line plus 20px each side, up to the cap (longer lines wrap).
-  readonly property real onlyW: Math.ceil(Math.max(200, Math.min(cap, lyricW + 1 + 40)))
-
-  // The host stretches this item to the panel; the panel takes its width from implicitWidth.
-  implicitWidth: inline ? inlineW : lyricOnly ? onlyW : 360
-  implicitHeight: inline ? Math.max(t.islandHeight, inlineLyric.implicitHeight + 12)
-                : lyricOnly ? Math.max(t.islandHeight, onlyLyric.implicitHeight + 12) : stack.implicitHeight
+  readonly property real lyricRoom: Math.max(60, Math.min(lyricW + 1, avail - titleMin))
+  readonly property real titleRoom: Math.max(titleMin, Math.min(titleW, avail - lyricRoom))
+  readonly property real artistRoom: Math.max(0, Math.min(artistW, avail - lyricRoom - titleRoom))
 
   // A line change: the old line fades out and the new one fades in (none with reduced motion).
   property string shownCur: st?.current ?? ""
