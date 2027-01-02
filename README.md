@@ -90,6 +90,17 @@ The flake exports the plugin as `packages.<system>.default`, for irori's home-ma
 
 It still starts off: switch it on in Settings › Plugins.
 
+## Develop
+
+```sh
+nix develop
+qsdev up            # VM with this checkout at ~/.config/irori/plugins/lyrics
+qsdev enable lyrics # first boot / fresh guest disk
+qsdev reload        # after editing QML (9p does not forward inotify)
+node test.js        # lyrics.js unit tests
+plugin-lint         # irori's plugin components check + qmllint syntax check
+```
+
 ## License
 
 MIT
