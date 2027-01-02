@@ -14,9 +14,9 @@
   ],
   "items": [
     { "kind": "island", "island": "center", "name": "Lyrics", "source": "Widget.qml", "panel": "Panel" },
-    { "kind": "panel", "island": "center", "name": "Panel", "source": "Panel.qml", "size": "1x4", "sheet": "Stage" },
+    { "kind": "panel", "island": "center", "name": "Panel", "source": "Panel.qml", "size": "1x4", "minSize": "1x3", "maxSize": "2x6", "sheet": "Stage" },
     { "kind": "sheet", "name": "Stage", "source": "Stage.qml", "size": "full" },
-    { "kind": ["panel", "widget"], "island": "center", "name": "Strip", "source": "Strip.qml", "autoSize": true, "frameless": true }
+    { "kind": ["panel", "widget"], "island": "center", "name": "Strip", "source": "Strip.qml", "size": "2x1", "minSize": "2x1", "maxSize": "2x1", "autoSize": true, "frameless": true }
   ],
   "tools": [
     {
