@@ -25,7 +25,7 @@ follows the playback position. It reads the track and position over MPRIS, so it
 - **Desktop widgets:** two standalone items can be placed on the wallpaper (right click the wallpaper → **Desktop widgets…**). **Strip** is the small strip above: no frame, it sizes itself to the lyrics, and a click opens the panel. **Poster** is a large 3×3 lyric display (1160 × 320) with no frame, artwork or playback controls: the title sits at the top-left, the current line is large in the centre with the previous and next lines around it, and a crisp outline plus a soft shadow in the colour opposite the text keep it readable over the wallpaper. Both need an irori build with plugin `widget` items; set *Auto show* to *Off* to keep only the widget.
 - **Island button:** a small lyrics icon in the center island while the track has lyrics; it opens the panel.
 - **Settings** (the panel's gear opens its page in irori Settings, also under Settings › Plugins; irori 0.20 or later): *Auto show* (While playing / On track change / Off), *Strip*, *Local .lrc first*,
-  *Online lookup (LRCLIB)*, *Word by word*, *Sound effect* (off), *Show early* (0.0–3.0 s: every track is shown that much ahead, on top of
+  *Online lookup (LRCLIB, PetitLyrics)*, *Word by word*, *Sound effect* (off), *Show early* (0.0–3.0 s: every track is shown that much ahead, on top of
   its own offset).
 
 Needs irori 0.45 or later (panel sizes on the widget grid, the strip's `autoSize` panel and the bottom island, `sheet` items).
@@ -34,11 +34,15 @@ Needs irori 0.45 or later (panel sizes on the widget grid, the strip's `autoSize
 
 1. A `.lrc` file (word tags `<mm:ss.xx>` are read) next to the playing file (when the player reports a `file://` URL), if *Local .lrc first* is on.
 2. [LRCLIB](https://lrclib.net), a free lyrics database that needs no key: an exact lookup by title, artist,
-   album and length, else a search by title and artist with a length within 2 seconds. A record with word times
+   album and length, else a search by title and artist. A record with word times
    ([Lyricsfile](https://github.com/tranxuanthang/lyricsfile)) is preferred.
+3. [PetitLyrics](https://petitlyrics.com) (プチリリ), through the app API (`p0.petitlyrics.com`): word-synced,
+   line-synced or plain lyrics. This is not a documented public API and may change without notice.
 
-Every result, including "not found", is cached in `~/.cache/irori/lyrics/`, so each track is looked up once
-(a miss is checked again after 7 days). Lyrics without timestamps show as plain text in the panel, and the
+Both online sources are asked for each track. Their results are scored against the track's title, artist and
+length; the better match wins, and when both match at the same level PetitLyrics is preferred. A mismatch is
+not used. Every result, including "not found", is cached in `~/.cache/irori/lyrics/`, so each track is looked up
+once (a miss is checked again after 7 days). Lyrics without timestamps show as plain text in the panel, and the
 strip doesn't open for them. Spotify's own lyrics are not available through its public API, so they aren't used.
 
 ## AI tools
@@ -51,7 +55,7 @@ irori's MCP server is on). It only reads, so it runs without asking (Settings �
 | `lyrics.current` | The line being sung now, with the previous and next line; `all` adds the whole lyrics |
 
 It uses the song the media player on this computer has (the same player the strip follows) and the same cache,
-`.lrc` file and LRCLIB lookup. It waits up to 8 seconds for a lookup that is still running, and says so when no
+`.lrc` file and online lookup. It waits up to 8 seconds for a lookup that is still running, and says so when no
 lyrics were found. Unsynced lyrics have no current line.
 
 ## Power
