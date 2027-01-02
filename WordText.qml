@@ -3,7 +3,8 @@ import QtQuick
 import "lyrics.js" as Lyrics
 
 // The current line, word by word: the first `sung` words in `color`, the rest in `dim`, the word being sung
-// raised by `rise` px. Set `width`; a line that doesn't fit wraps between words.
+// raised by `rise` px. Set `width`; a line that doesn't fit wraps between words. `outlined` adds a 1px rim
+// in `outlineColor` (used by Poster over the wallpaper).
 Item {
   id: root
   required property var words
@@ -17,6 +18,8 @@ Item {
   property bool animate: true
   property int fade: 120   // irori's motionFast
   property real rise: 2
+  property bool outlined: false
+  property color outlineColor: "transparent"
 
   FontMetrics { id: fm; font.family: root.family; font.pixelSize: root.pixelSize; font.weight: root.weight }
   // fm.font is named so the rows are laid out again when the font changes.
@@ -42,6 +45,8 @@ Item {
             textFormat: Text.PlainText
             text: modelData.text
             font: fm.font
+            style: root.outlined ? Text.Outline : Text.Normal
+            styleColor: root.outlineColor
             color: modelData.i < root.sung ? root.color : root.dim
             Behavior on color { enabled: root.animate; ColorAnimation { duration: root.fade } }
             transform: Translate {
