@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Effects
 
 // The large wallpaper lyric (desktop `widget` item, 3×3): display only, with no frame, artwork or playback
-// controls. The title sits at the top-left; the current line is centred in the large type scale with the
+// controls. The current line is centred in the large type scale with the
 // previous and next lines around it. PosterPalette adapts the type, outline and shadow colours to the piece
 // of wallpaper behind the widget, keeping the glyphs readable without drawing a card or scrim.
 Item {
@@ -51,10 +51,6 @@ Item {
   readonly property int sung: timed && st.at.line === cur ? st.at.words : 0
   readonly property bool waiting: synced && st.at.line === cur && st.at.waiting
 
-  readonly property string title: st?.title ?? ""
-  readonly property string artist: st?.artist ?? ""
-  readonly property bool showHeader: title !== "" || artist !== ""
-
   readonly property string statusText: {
     if (!st) return "Nothing playing";
     switch (st.status) {
@@ -101,55 +97,6 @@ Item {
     id: content
     anchors.fill: parent
     anchors.margins: root.pad
-
-    // Title, artist (top-left).
-    Row {
-      id: header
-      visible: root.showHeader
-      width: parent.width
-      height: 20
-      spacing: 8
-
-      Text {
-        id: titleText
-        visible: root.title !== ""
-        width: Math.min(implicitWidth, root.artist !== "" ? parent.width * 0.6 : parent.width)
-        elide: Text.ElideRight
-        text: root.title
-        textFormat: Text.PlainText
-        font.family: root.t.font
-        style: Text.Outline
-        styleColor: root.outline
-        font.pixelSize: root.t.textLg
-        font.weight: Font.DemiBold
-        color: root.neutral
-      }
-      Text {
-        id: dot
-        visible: root.title !== "" && root.artist !== ""
-        text: "·"
-        textFormat: Text.PlainText
-        font.family: root.t.font
-        style: Text.Outline
-        styleColor: root.outline
-        font.pixelSize: root.t.textLg
-        color: root.dim
-      }
-      Text {
-        id: artistText
-        visible: root.artist !== ""
-        width: Math.min(implicitWidth, Math.max(0, parent.width - titleText.width
-          - (dot.visible ? dot.width + 16 : 0)))
-        elide: Text.ElideRight
-        text: root.artist
-        textFormat: Text.PlainText
-        font.family: root.t.font
-        style: Text.Outline
-        styleColor: root.outline
-        font.pixelSize: root.t.textLg
-        color: root.dim
-      }
-    }
 
     // Previous, current and next line, centred as a group.
     Column {
