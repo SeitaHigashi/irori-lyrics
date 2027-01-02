@@ -4,8 +4,8 @@ import QtQuick.Effects
 
 // The large wallpaper lyric (desktop `widget` item, 3×3): display only, with no frame, artwork or playback
 // controls. The title sits at the top-left; the current line is centred in the large type scale with the
-// previous and next lines around it. A soft shadow in the colour opposite the theme's ink keeps the glyphs
-// readable over the wallpaper without drawing a card or scrim.
+// previous and next lines around it. A crisp outline and a soft shadow in the colour opposite the theme's ink
+// keep the glyphs readable over the wallpaper without drawing a card or scrim.
 Item {
   id: root
   required property var api
@@ -19,13 +19,15 @@ Item {
   readonly property int textWidth: Math.max(0, width - 2 * pad)
   // Secondary copy is a little brighter than fgDim (0.6) so the small context lines stay readable on the wallpaper.
   readonly property color dim: t.ink(0.7)
+  // A crisp 1px rim around the glyphs, in the same opposite ink as the shadow.
+  readonly property color outline: t.onAccent
 
   // The shadow colour is the opposite of the text ink: dark in dark mode, light in light mode.
   layer.enabled: true
   layer.effect: MultiEffect {
     shadowEnabled: true
-    shadowColor: Qt.alpha(root.t.onAccent, 0.92)
-    shadowBlur: 0.85
+    shadowColor: Qt.alpha(root.t.onAccent, 0.95)
+    shadowBlur: 0.55
     shadowVerticalOffset: 1
     shadowOpacity: 0.95
   }
@@ -108,6 +110,8 @@ Item {
         text: root.title
         textFormat: Text.PlainText
         font.family: root.t.font
+        style: Text.Outline
+        styleColor: root.outline
         font.pixelSize: root.t.textLg
         font.weight: Font.DemiBold
         color: root.t.fg
@@ -118,6 +122,8 @@ Item {
         text: "·"
         textFormat: Text.PlainText
         font.family: root.t.font
+        style: Text.Outline
+        styleColor: root.outline
         font.pixelSize: root.t.textLg
         color: root.dim
       }
@@ -130,6 +136,8 @@ Item {
         text: root.artist
         textFormat: Text.PlainText
         font.family: root.t.font
+        style: Text.Outline
+        styleColor: root.outline
         font.pixelSize: root.t.textLg
         color: root.dim
       }
@@ -153,6 +161,8 @@ Item {
         elide: Text.ElideRight
         maximumLineCount: 1
         font.family: root.t.font
+        style: Text.Outline
+        styleColor: root.outline
         font.pixelSize: root.t.textXl
         font.weight: Font.Normal
         color: root.dim
@@ -182,6 +192,8 @@ Item {
           centered: true
           animate: !root.api.reduceMotion
           fade: root.t.motionFast ?? 120
+          outlined: true
+          outlineColor: root.outline
         }
         Text {
           id: curPlain
@@ -192,6 +204,8 @@ Item {
           horizontalAlignment: Text.AlignHCenter
           wrapMode: Text.Wrap
           font.family: root.t.font
+          style: Text.Outline
+          styleColor: root.outline
           font.pixelSize: root.currentSize
           font.weight: Font.DemiBold
           color: root.waiting ? root.dim : root.t.accent
@@ -213,6 +227,8 @@ Item {
         elide: Text.ElideRight
         maximumLineCount: 1
         font.family: root.t.font
+        style: Text.Outline
+        styleColor: root.outline
         font.pixelSize: root.t.textXl
         font.weight: Font.Normal
         color: root.dim
@@ -228,6 +244,8 @@ Item {
       horizontalAlignment: Text.AlignHCenter
       wrapMode: Text.Wrap
       font.family: root.t.font
+      style: Text.Outline
+      styleColor: root.outline
       font.pixelSize: root.t.textXl
       font.weight: Font.Medium
       color: root.dim
