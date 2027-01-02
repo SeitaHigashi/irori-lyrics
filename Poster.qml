@@ -15,6 +15,10 @@ Item {
   implicitWidth: t.widgetW(3)
   implicitHeight: t.widgetH(3)
 
+  // Settings › Auto-hide Poster: only lyrics that are playing, no status text. An invisible root also skips the
+  // layer below; the host window keeps its box, so the widget can still be moved or removed in edit mode.
+  visible: !api.settings.posterAutoHide || (!!st?.playing && statusText === "")
+
   readonly property int pad: 24
   readonly property int textWidth: Math.max(0, width - 2 * pad)
 
