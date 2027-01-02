@@ -10,7 +10,7 @@
     {"type": "switch", "key": "wordByWord", "label": "Word by word", "hint": "When the lyrics have word times. Off uses less power", "default": true},
     {"type": "switch", "key": "soundEffect", "label": "Sound effect", "hint": "Full-screen bottom island only. Uses more power", "default": false},
     {"type": "switch", "key": "localFirst", "label": "Local .lrc first", "hint": "A .lrc file beside the playing file", "default": true},
-    {"type": "switch", "key": "online", "label": "Online lookup (LRCLIB)", "hint": "Once per track, then cached", "default": true}
+    {"type": "switch", "key": "online", "label": "Online lookup (LRCLIB, PetitLyrics)", "hint": "Once per track, then cached", "default": true}
   ],
   "items": [
     { "kind": "island", "island": "center", "name": "Lyrics", "source": "Widget.qml", "panel": "Panel" },

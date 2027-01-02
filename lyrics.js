@@ -149,3 +149,263 @@ function rows(words, max, width) {
 function silent(position, seen, since, now) {
   return position === 0 && !seen && since > 0 && now - since > 6000;
 }
+
+// ---- PetitLyrics ----
+// The app API answers a form POST with XML; <lyricsData> is base64 and holds one of three payloads:
+// plain UTF-8, an LSY binary with line timestamps only (words come from the plain-text tier), or a WSY
+// (<wsy>) XML with a time per word. Nothing below needs a browser or Qt: node tests exercise it directly.
+
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+function b64(s) {
+  const out = [];
+  let buf = 0, bits = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s.charCodeAt(i);
+    if (ch === 61) break;                       // '='
+    if (ch <= 32 || ch > 126) continue;         // whitespace in folded base64
+    const v = B64.indexOf(s[i]);
+    if (v < 0) continue;
+    buf = (buf << 6) | v;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out.push((buf >> bits) & 0xff);
+      buf &= (1 << bits) - 1;
+    }
+  }
+  return out;
+}
+
+function utf8(bytes) {
+  let out = "";
+  for (let i = 0; i < bytes.length; ) {
+    const b = bytes[i++];
+    if (b < 0x80) out += String.fromCharCode(b);
+    else if (b < 0xe0) out += String.fromCharCode(((b & 0x1f) << 6) | (bytes[i++] & 0x3f));
+    else if (b < 0xf0) out += String.fromCharCode(((b & 0x0f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f));
+    else {
+      const cp = ((b & 0x07) << 18) | ((bytes[i++] & 0x3f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f);
+      const c = cp - 0x10000;
+      out += String.fromCharCode(0xd800 + (c >> 10), 0xdc00 + (c & 0x3ff));
+    }
+  }
+  return out;
+}
+
+function codePoint(n) {
+  if (n <= 0xffff) return String.fromCharCode(n);
+  n -= 0x10000;
+  return String.fromCharCode(0xd800 + (n >> 10), 0xdc00 + (n & 0x3ff));
+}
+
+function xmlText(s) {
+  return String(s).replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (m, e) => {
+    if (e[0] === "#") {
+      const n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return isFinite(n) ? codePoint(n) : m;
+    }
+    return { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" }[e] ?? m;
+  });
+}
+
+function xmlTag(s, name) {
+  const m = new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + name + ">").exec(s);
+  return m ? xmlText(m[1]) : null;
+}
+
+// The <song> records in a PetitLyrics API response.
+function petitSongs(xml) {
+  const out = [];
+  const re = /<song(?:\s[^>]*)?>([\s\S]*?)<\/song>/g;
+  let m;
+  while ((m = re.exec(xml))) {
+    const b = m[1];
+    out.push({
+      lyricsId: xmlTag(b, "lyricsId") ?? "",
+      title: xmlTag(b, "title") ?? "",
+      artist: xmlTag(b, "artist") ?? "",
+      album: xmlTag(b, "album") ?? "",
+      duration: Number(xmlTag(b, "duration") ?? 0),
+      lyricsType: Number(xmlTag(b, "lyricsType") ?? 0),
+      lyricsData: xmlTag(b, "lyricsData") ?? "",
+    });
+  }
+  return out;
+}
+
+// LRC wants mm:ss.xx; LSY times are centiseconds and WSY times are milliseconds.
+function lrcTime(sec) {
+  const cs = Math.max(0, Math.round(sec * 100));
+  const m = Math.floor(cs / 6000), s = Math.floor((cs % 6000) / 100), c = cs % 100;
+  return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s + "." + (c < 10 ? "0" : "") + c;
+}
+
+// The LSY blob's 16-bit timestamps roll over every ~10.9 minutes (65536 centiseconds); unwrap them.
+// Returns seconds, or null if the blob is not a well-formed LSY payload.
+function lsyTimes(b) {
+  if (b.length < 0xcc) return null;
+  const magic = "MHDROBJT";
+  for (let i = 0; i < magic.length; i++) if (b[i] !== magic.charCodeAt(i)) return null;
+  const n = (b[0x38] | (b[0x39] << 8) | (b[0x3a] << 16) | (b[0x3b] << 24)) >>> 0;
+  if (n < 1 || n > 10000) return null;
+  const slot = b[0x42] | (b[0x43] << 8);
+  if (slot > 0 && b.length !== 0xcc + 2 * n + slot * n) return null;
+  if (b.length < 0xcc + 2 * n) return null;
+  let key = b[0x1a] | (b[0x1b] << 8);
+  if (b[0x19]) {
+    key = ((key & 0x0003) | ((key & 0x000c) << 2) | ((key & 0x0030) >> 2) |
+      ((key & 0x00c0) << 2) | ((key & 0x0300) >> 2) | ((key & 0x0c00) << 2) |
+      ((key & 0x3000) >> 2) | (key & 0xc000)) & 0xffff;
+  }
+  const out = [];
+  let wraps = 0, prev = 0;
+  for (let i = 0; i < n; i++) {
+    const cs = (b[0xcc + 2 * i] | (b[0xcc + 2 * i + 1] << 8)) ^ key;
+    if (i > 0 && cs < prev) wraps++;
+    prev = cs;
+    out.push((cs + wraps * 65536) / 100);
+  }
+  return out;
+}
+
+// WSY (<wsy>) lines and words → LRC with <mm:ss.xx> word tags.
+function wsyLrc(xml) {
+  const out = [];
+  const re = /<line(?:\s[^>]*)?>([\s\S]*?)<\/line>/g;
+  let m;
+  while ((m = re.exec(xml))) {
+    const b = m[1], lineStr = xmlTag(b, "linestring") ?? "";
+    const words = [];
+    const wre = /<word(?:\s[^>]*)?>([\s\S]*?)<\/word>/g;
+    let w;
+    while ((w = wre.exec(b))) {
+      const wb = w[1];
+      const start = Number(xmlTag(wb, "starttime"));
+      const end = Number(xmlTag(wb, "endtime"));
+      if (!isFinite(start)) continue;
+      words.push({ start: start / 1000, end: isFinite(end) ? end / 1000 : start / 1000, text: xmlTag(wb, "wordstring") ?? "" });
+    }
+    if (!words.length) continue;
+    words.sort((a, b) => a.start - b.start);
+    // Put the separators from <linestring> on the word before them ("Hello " not "Hello" + " world").
+    const parts = [];
+    let pos = 0;
+    for (let i = 0; i < words.length; i++) {
+      const text = words[i].text;
+      const idx = text ? lineStr.indexOf(text, pos) : -1;
+      let piece;
+      if (idx >= 0) {
+        const next = i + 1 < words.length ? words[i + 1].text : "";
+        let end = lineStr.length;
+        if (next) {
+          const ni = lineStr.indexOf(next, idx + text.length);
+          if (ni >= 0) end = ni; else end = idx + text.length;
+        }
+        piece = lineStr.slice(idx, end);
+        pos = end;
+      } else {
+        piece = text + (i + 1 < words.length ? " " : "");
+      }
+      parts.push(piece);
+    }
+    let lrc = "[" + lrcTime(words[0].start) + "]";
+    for (let i = 0; i < words.length; i++) lrc += "<" + lrcTime(words[i].start) + ">" + parts[i];
+    const last = words[words.length - 1];
+    if (isFinite(last.end)) lrc += "<" + lrcTime(last.end) + ">";
+    out.push(lrc);
+  }
+  return out.length ? out.join("\n") : null;
+}
+
+// Base64 <lyricsData>: { kind: "plain", plain } | { kind: "wsy", synced } | { kind: "lsy", times }.
+function petitPayload(data) {
+  const bytes = b64(String(data ?? ""));
+  if (!bytes.length) return null;
+  const text = utf8(bytes);
+  const head = text.replace(/^\uFEFF/, "").replace(/^\s+/, "");
+  if (head.startsWith("<wsy")) {
+    const synced = wsyLrc(head);
+    return synced ? { kind: "wsy", synced, plain: "" } : null;
+  }
+  const times = lsyTimes(bytes);
+  if (times) return { kind: "lsy", times };
+  if (bytes.length && bytes.indexOf(0) >= 0) return null;
+  return { kind: "plain", synced: "", plain: text };
+}
+
+// Plain-text tier + LSY line times → LRC. The text's trailing newline is not a lyric line, and the
+// counts must agree: pairing the wrong lines is worse than showing plain text.
+function petitLrc(text, times) {
+  const lines = String(text).replace(/\r\n?/g, "\n").split("\n");
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  const t = times.slice();
+  while (t.length > lines.length) t.pop();
+  if (!t.length || t.length !== lines.length) return null;
+  return lines.map((line, i) => "[" + lrcTime(t[i]) + "]" + line).join("\n");
+}
+
+// ---- Matching a result to the playing track ----
+// Match levels: 4 exact title + artist, length within 2 s; 3 same or near-exact title/artist within 5 s;
+// 2 exact title + artist (other length), or near-exact title + artist; 1 fuzzy; 0 different song.
+function norm(s) {
+  s = String(s ?? "");
+  if (s.normalize) s = s.normalize("NFKC");
+  // Whitespace and punctuation, but not Japanese text marks such as 々, 〆 and 〇.
+  return s.toLowerCase().replace(/[\s\u2000-\u206f\u3000-\u3003\u3008-\u301f\u3030\u303d\u30fb\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/g, "");
+}
+
+function baseTitle(s) {
+  s = String(s ?? "");
+  if (s.normalize) s = s.normalize("NFKC");
+  return s.replace(/\([^()]*\)|\[[^\[\]]*\]|（[^（）]*）|【[^【】]*】/g, " ");
+}
+
+function chars(s) {
+  const out = [];
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) { out.push(s.slice(i, i + 2)); i++; }
+    else out.push(s[i]);
+  }
+  return out;
+}
+
+function sim(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const x = chars(a), y = chars(b);
+  let prev = [];
+  for (let j = 0; j <= y.length; j++) prev[j] = j;
+  for (let i = 1; i <= x.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= y.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return 1 - prev[y.length] / Math.max(x.length, y.length);
+}
+
+// track: { title, artist, length (s) }; cand: { title, artist, duration (s) }.
+function match(track, cand) {
+  const ts = Math.max(sim(norm(track.title), norm(cand.title)), sim(norm(baseTitle(track.title)), norm(baseTitle(cand.title))));
+  const as = sim(norm(track.artist), norm(cand.artist));
+  let dur = 0.5;   // unknown
+  if (track.length > 0 && cand.duration > 0) {
+    const d = Math.abs(track.length - cand.duration);
+    dur = d <= 2 ? 1 : d <= 5 ? 0.7 : d <= 10 ? 0.35 : 0;
+  }
+  const score = ts * 200 + as * 100 + dur * 50;
+  const exact = ts >= 0.99 && as >= 0.99;
+  let level = 0;
+  if (exact) level = dur >= 0.99 ? 4 : dur >= 0.7 ? 3 : dur > 0 ? 2 : 1;
+  else if (ts >= 0.85 && as >= 0.85) level = dur >= 0.7 ? 3 : 2;
+  else if (ts >= 0.75 && as >= 0.5) level = 1;
+  return { level, score };
+}
+
+// Between an LRCLIB and a PetitLyrics result, the higher match level wins; a tie goes to PetitLyrics.
+function pickBest(lrclib, petit) {
+  if (!lrclib) return petit || null;
+  if (!petit) return lrclib;
+  return petit.level >= lrclib.level ? petit : lrclib;
+}

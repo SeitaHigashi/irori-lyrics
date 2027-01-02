@@ -5,8 +5,8 @@ import Quickshell.Services.Mpris
 import "lyrics.js" as Lyrics
 
 // Shared by the element, the strip and the panel: the playing track's lyrics and the current line.
-// Lyrics come from a .lrc beside the playing file, else LRCLIB (lrclib.net, no key), and are cached
-// per track in ~/.cache/irori/lyrics/ (misses too, rechecked after 7 days), so a track is looked up once.
+// Lyrics come from a .lrc beside the playing file, else LRCLIB and PetitLyrics, and are cached per track
+// in ~/.cache/irori/lyrics/ (misses too, rechecked after 7 days), so a track is looked up once.
 // Power: the line timer runs only while a part is on screen (api.active) and the track plays. It is a
 // single shot to the next word's (or line's) start that re-reads the player's position each time, never a poll.
 QtObject {
@@ -39,7 +39,7 @@ QtObject {
 
   // "" (no track) | "loading" | "ok" | "none" (nothing found) | "error" (couldn't ask)
   property string status: ""
-  property string source: ""       // "local" / "LRCLIB"
+  property string source: ""       // "local" / "LRCLIB" / "PetitLyrics"
   property var lines: []           // synced: [{ t: seconds, text, words?: [{ t, text }] }], sorted
   property var plain: []           // unsynced: [text]
   readonly property bool synced: status === "ok" && lines.length > 0
@@ -115,20 +115,20 @@ QtObject {
     load();
   }
 
-  // Cache: { source, synced, words, plain, offset, at } (source "none" = a miss; words = the Lyricsfile, if
-  // it has word times). An LRCLIB entry from before `words` is looked up once more, keeping its offset.
+  // Cache: { source, synced, words, plain, offset, at, v } (source "none" = a miss; words = the Lyricsfile,
+  // if it has word times; v 2 = both online sources compared). Older entries are looked up once more.
   function readCache(g) {
     fileText(cachePath(), text => {
       if (g !== gen) return;
       let c = null;
       try { c = JSON.parse(text); } catch (e) {}
       const local = localFirst && url.startsWith("file://");
-      if (c?.source === "LRCLIB" && c.words === undefined && online && !api.pauseSync) { ask(g, c); return; }
       // A .lrc entry holds only for the file it was read beside (an older one may hold the previous track's).
       if (c?.source === "local" && c.url !== url) {
         if (local) readLocal(g, null, c.offset); else ask(g);
         return;
       }
+      if (c && c.source !== "local" && c.v !== 2 && online && !api.pauseSync) { ask(g, c); return; }
       if (c && c.source !== "none") { use(c); return; }
       if (local) { readLocal(g, c); return; }
       if (c && Date.now() - (c.at ?? 0) < 7 * 86400000) { use(c); return; }
@@ -144,33 +144,130 @@ QtObject {
       else ask(g);
     });
   }
-  // LRCLIB: /api/get with every field (exact match), else /api/search by title + artist, a length within 2 s.
-  // An exact match without word times is also searched once, for a record that has them.
+  function q(o) { return Object.keys(o).map(k => k + "=" + encodeURIComponent(o[k])).join("&"); }
+
+  // LRCLIB: /api/get with every field (exact match), else /api/search by title + artist. Every candidate
+  // is scored against the track; a missing length is not a reason to reject the search.
+  function lrclib(t, done) {
+    const has = r => !!(r && (r.syncedLyrics || r.plainLyrics));
+    const quality = r => r.hasWordSync && r.lyricsfile ? 3 : r.syncedLyrics ? 2 : 1;
+    let best = null;
+    const offer = r => {
+      if (!has(r)) return;
+      const m = Lyrics.match(t, { title: r.trackName ?? "", artist: r.artistName ?? "", album: r.albumName ?? "", duration: r.duration ?? 0 });
+      if (m.level < 2) return;
+      const cand = {
+        source: "LRCLIB", level: m.level, score: m.score,
+        synced: r.syncedLyrics ?? "", plain: r.plainLyrics ?? "",
+        words: r.hasWordSync ? r.lyricsfile ?? "" : "",
+      };
+      if (!best || m.level > best.level || (m.level === best.level && (m.score > best.score || (m.score === best.score && quality(r) > quality(best.r)))))
+        best = Object.assign(cand, { r: r });
+    };
+    const search = exact => {
+      get("https://lrclib.net/api/search?" + q({ track_name: t.title, artist_name: t.artist }), (code, j) => {
+        if (code === 200 && Array.isArray(j)) {
+          if (exact) offer(exact);
+          for (const r of j) offer(r);
+          done(best, true);
+        } else if (best) {
+          done(best, true);
+        } else {
+          done(null, code === 404);
+        }
+      });
+    };
+    if (!t.length || !t.album) { search(null); return; }
+    get("https://lrclib.net/api/get?" + q({ track_name: t.title, artist_name: t.artist, album_name: t.album, duration: Math.round(t.length) }), (code, j) => {
+      if (code === 200 && has(j)) {
+        offer(j);
+        if (j.hasWordSync && j.lyricsfile) { done(best, true); return; }
+        search(j);
+      } else if (code === 404 || code === 200) {
+        search(null);
+      } else {
+        done(best, !!best);
+      }
+    });
+  }
+
+  // PetitLyrics (p0.petitlyrics.com, the app API; not a documented public API). The highest tier returns
+  // WSY word times, an LSY line-timing blob, or plain text; LSY needs a second request for the words.
+  function petitFields(t, tier) {
+    return { clientAppId: "p1110417", terminalType: "10", lyricsType: String(tier),
+      key_title: t.title, key_artist: t.artist, key_album: t.album };
+  }
+  function petitPost(body, done) {
+    const x = new XMLHttpRequest();
+    x.open("POST", "https://p0.petitlyrics.com/api/GetPetitLyricsData.php");
+    x.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+    x.setRequestHeader("User-Agent", agent);
+    x.timeout = 10000;
+    x.onreadystatechange = () => {
+      if (x.readyState !== XMLHttpRequest.DONE) return;
+      let text = null;
+      if (x.status === 200) { try { text = x.responseText; } catch (e) {} }
+      done(x.status, text);
+    };
+    x.send(body);
+  }
+  function petit(t, done) {
+    petitPost(q(petitFields(t, 3)), (code, xml) => {
+      if (code !== 200 || !xml) { done(null, false); return; }
+      let best = null;
+      for (const s of Lyrics.petitSongs(xml)) {
+        const m = Lyrics.match(t, { title: s.title, artist: s.artist, album: s.album, duration: (s.duration || 0) / 1000 });
+        if (m.level < 2) continue;
+        if (!best || m.level > best.level || (m.level === best.level && m.score > best.score))
+          best = { s: s, level: m.level, score: m.score };
+      }
+      if (!best) { done(null, true); return; }
+      const s = best.s;
+      const payload = Lyrics.petitPayload(s.lyricsData);
+      if (!payload) { done(null, true); return; }
+      const base = { source: "PetitLyrics", level: best.level, score: best.score };
+      if (payload.kind === "wsy") {
+        done(Object.assign(base, { synced: payload.synced, plain: "", words: "" }), true);
+        return;
+      }
+      if (payload.kind === "plain") {
+        done(Object.assign(base, { synced: "", plain: payload.plain, words: "" }), true);
+        return;
+      }
+      petitPost(q(petitFields(t, 1)), (code2, xml2) => {
+        if (code2 !== 200 || !xml2) { done(null, false); return; }
+        const s2 = Lyrics.petitSongs(xml2).find(x => x.lyricsId === s.lyricsId);
+        if (!s2) { done(null, true); return; }
+        const p2 = Lyrics.petitPayload(s2.lyricsData);
+        const text = p2 && p2.kind === "plain" ? p2.plain : "";
+        if (!text) { done(null, true); return; }
+        const lrc = Lyrics.petitLrc(text, payload.times);
+        done(Object.assign(base, lrc ? { synced: lrc, plain: "", words: "" } : { synced: "", plain: text, words: "" }), true);
+      });
+    });
+  }
+
+  // Ask both online sources, then keep the better match; on a tie, PetitLyrics wins.
   // old: the cached entry being looked up again; it stays if nothing better comes.
   function ask(g, old) {
     if (!online || api.pauseSync) { status = "none"; return; }
-    const q = o => Object.keys(o).map(k => k + "=" + encodeURIComponent(o[k])).join("&");
-    const save = r => store({ source: "LRCLIB", synced: r.syncedLyrics ?? "", plain: r.plainLyrics ?? "",
-      words: r.hasWordSync ? r.lyricsfile ?? "" : "", offset: old?.offset });
-    const has = r => !!(r && (r.syncedLyrics || r.plainLyrics));
-    const fail = () => { if (g !== gen) return; if (old) use(old); else status = "error"; };
-    const search = exact => get("https://lrclib.net/api/search?" + q({ track_name: title, artist_name: artist }), (code, j) => {
+    const t = { title: title, artist: artist, album: album, length: length };
+    let pending = 2, lr = null, pl = null, failed = 0;
+    const settle = () => {
+      if (--pending) return;
       if (g !== gen) return;
-      if (code !== 200 || !Array.isArray(j)) { if (exact) save(exact); else fail(); return; }
-      const near = j.filter(r => !length || Math.abs((r.duration ?? 0) - length) <= 2);
-      const r = near.find(r => r.hasWordSync && has(r)) ?? (exact?.syncedLyrics ? exact : null)
-        ?? near.find(r => r.syncedLyrics) ?? exact ?? near.find(r => r.plainLyrics);
-      if (r) save(r);
-      else if (old) store(Object.assign(old, { words: "" }));
+      const pick = Lyrics.pickBest(lr, pl);
+      if (pick) {
+        store({ source: pick.source, synced: pick.synced, plain: pick.plain, words: pick.words, offset: old?.offset });
+        return;
+      }
+      const oldLyrics = old && old.source !== "none" ? old : null;
+      if (oldLyrics) { use(oldLyrics); return; }
+      if (failed === 2) status = "error";
       else store({ source: "none" });
-    });
-    if (!length || !album) { search(null); return; }
-    get("https://lrclib.net/api/get?" + q({ track_name: title, artist_name: artist, album_name: album, duration: Math.round(length) }), (code, j) => {
-      if (g !== gen) return;
-      if (code === 200 && has(j)) { if (j.hasWordSync) save(j); else search(j); }
-      else if (code === 404 || code === 200) search(null);
-      else fail();
-    });
+    };
+    lrclib(t, (r, ok) => { lr = r; if (!ok) failed++; settle(); });
+    petit(t, (r, ok) => { pl = r; if (!ok) failed++; settle(); });
   }
   function get(u, done) {
     const x = new XMLHttpRequest();
@@ -189,6 +286,7 @@ QtObject {
   function store(c) {
     c.at = Date.now();
     c.offset = c.offset ?? 0;
+    c.v = 2;
     writer.path = cachePath();
     writer.setText(JSON.stringify(c));
     use(c);
@@ -274,7 +372,7 @@ QtObject {
 
   // ---- For AI tools (tools/Current.qml) ----
   // Answers from the song the player has now. A lookup that is still running is waited for (8 s at most);
-  // the lyrics come from the same cache / .lrc / LRCLIB path as the strip, so nothing extra is fetched.
+  // the lyrics come from the same cache / .lrc / online lookup path as the strip, so nothing extra is fetched.
   property var aiWaiting: []
   onStatusChanged: if (status !== "loading" && aiWaiting.length) Qt.callLater(aiFlush)
   property Timer aiTimeout: Timer { interval: 8000; onTriggered: s.aiFlush() }
