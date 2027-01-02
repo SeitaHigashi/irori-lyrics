@@ -4,8 +4,8 @@ import QtQuick.Effects
 
 // The large wallpaper lyric (desktop `widget` item, 3×3): display only, with no frame, artwork or playback
 // controls. The title sits at the top-left; the current line is centred in the large type scale with the
-// previous and next lines around it. A crisp outline and a soft shadow in the colour opposite the theme's ink
-// keep the glyphs readable over the wallpaper without drawing a card or scrim.
+// previous and next lines around it. PosterPalette adapts the type, outline and shadow colours to the piece
+// of wallpaper behind the widget, keeping the glyphs readable without drawing a card or scrim.
 Item {
   id: root
   required property var api
@@ -17,19 +17,27 @@ Item {
 
   readonly property int pad: 24
   readonly property int textWidth: Math.max(0, width - 2 * pad)
-  // Secondary copy is a little brighter than fgDim (0.6) so the small context lines stay readable on the wallpaper.
-  readonly property color dim: t.ink(0.7)
-  // A crisp 1px rim around the glyphs, in the same opposite ink as the shadow.
-  readonly property color outline: t.onAccent
 
-  // The shadow colour is the opposite of the text ink: dark in dark mode, light in light mode.
+  // Colours are adapted to the piece of wallpaper behind this widget, not just the wallpaper-wide theme.
+  PosterPalette {
+    id: backdrop
+    api: root.api
+    boxWidth: root.width
+    boxHeight: root.height
+  }
+  readonly property color accent: backdrop.accent
+  readonly property color neutral: backdrop.neutral
+  readonly property color dim: backdrop.dim
+  readonly property color outline: backdrop.outline
+
+  // A crisp 1px rim and a soft shadow dropped a little below the glyphs lift the text off the wallpaper.
   layer.enabled: true
   layer.effect: MultiEffect {
     shadowEnabled: true
-    shadowColor: Qt.alpha(root.t.onAccent, 0.95)
-    shadowBlur: 0.55
-    shadowVerticalOffset: 1
-    shadowOpacity: 0.95
+    shadowColor: backdrop.shadow
+    shadowBlur: 0.5
+    shadowVerticalOffset: 3
+    shadowOpacity: 0.9
   }
 
   readonly property var lines: st?.lines ?? []
@@ -114,7 +122,7 @@ Item {
         styleColor: root.outline
         font.pixelSize: root.t.textLg
         font.weight: Font.DemiBold
-        color: root.t.fg
+        color: root.neutral
       }
       Text {
         id: dot
@@ -184,7 +192,7 @@ Item {
           width: currentSlot.width
           words: root.timedWords ?? []
           sung: root.sung
-          color: root.t.accent
+          color: root.accent
           dim: root.dim
           family: root.t.font
           pixelSize: root.currentSize
@@ -208,7 +216,7 @@ Item {
           styleColor: root.outline
           font.pixelSize: root.currentSize
           font.weight: Font.DemiBold
-          color: root.waiting ? root.dim : root.t.accent
+          color: root.waiting ? root.dim : root.accent
         }
       }
 
