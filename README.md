@@ -22,6 +22,7 @@ follows the playback position. It reads the track and position over MPRIS, so it
   screen or half of it: artwork, track, seek bar and playback buttons on the left, the current line large in the middle. Click a line to seek;
   × or Esc closes it. At full size the button right of the playback buttons turns on *Sound effect*: light around
   the artwork that swells with the bass of whatever the computer plays (needs `cava`). Keybind: `qs ipc call sheet toggle lyrics/Stage`.
+- **Desktop widget:** the same strip can be placed on the wallpaper as a standalone widget (right click the wallpaper → **Desktop widgets…**). It has no frame, sizes itself to the lyrics, and a click opens the panel. Needs an irori build with plugin `widget` items; set *Auto show* to *Off* to keep only the widget.
 - **Island button:** a small lyrics icon in the center island while the track has lyrics; it opens the panel.
 - **Settings** (the panel's gear opens its page in irori Settings, also under Settings › Plugins; irori 0.20 or later): *Auto show* (While playing / On track change / Off), *Strip*, *Local .lrc first*,
   *Online lookup (LRCLIB)*, *Word by word*, *Sound effect* (off), *Show early* (0.0–3.0 s: every track is shown that much ahead, on top of
